@@ -66,7 +66,7 @@ let link = root.restrict(b"path = /reports/7").restrict(b"method = GET")
 
 ## 开发与复现
 
-使用支持 `moon.mod` 的 MoonBit 工具链，本地验证版本为 `moonc 1.0.0-rc2`。全后端测试需要 Node.js 和原生 C 编译环境。
+使用支持 `moon.mod` 的 MoonBit 工具链。全后端测试需要 Node.js 和原生 C 编译环境。
 
 ```sh
 git clone https://github.com/wccerty/macaroon.git
