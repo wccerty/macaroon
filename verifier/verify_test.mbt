@@ -129,3 +129,78 @@ test "cyclic proof graph terminates" {
   )
   assert_true(denied(root, [root.prepare_for_request(a)]) is Some(Cycle))
 }
+
+///|
+test "README bank proof requires both account and time predicates" {
+  let key = b"this is a different super-secret key; never use the same secret twice"
+  let shared = b"4; guaranteed random by a fair toss of the dice"
+  let cid = b"this was how we remind auth of key/pred"
+  let account = b"account = 3735928559"
+  let time = b"time < 2020-01-01T00:00"
+  let root = @token.issue(
+      key~,
+      identifier=b"we used our other secret key",
+      location=b"http://mybank/",
+    )
+    .restrict(account)
+    .third_party(
+      key=shared,
+      identifier=cid,
+      location=b"http://auth.mybank/",
+      nonce=Bytes::make(24, 0),
+    )
+  let proof = @token.issue(
+    key=shared,
+    identifier=cid,
+    location=b"http://auth.mybank/",
+  ).restrict(time)
+  let bound = root.prepare_for_request(proof)
+  // Facts reproduce the reference request before its deadline.
+  @verifier.verify(root, key~, exact=[account, time], discharges=[bound])
+  assert_true(
+    try {
+      @verifier.verify(root, key~, exact=[account, time], discharges=[proof])
+      false
+    } catch {
+      BadBinding => true
+      _ => false
+    },
+  )
+  assert_true(
+    try {
+      @verifier.verify(root, key~, exact=[account], discharges=[bound])
+      false
+    } catch {
+      Unsatisfied(0) => true
+      _ => false
+    },
+  )
+}
+
+///|
+test "64 nested discharges work and one more hits the recursion limit" {
+  let root = @token.issue(key=b"root-key", identifier=b"depth").third_party(
+    key=b"shared",
+    identifier=b"\x01",
+    nonce=Bytes::make(24, 0),
+  )
+  let ds : Array[@token.Macaroon] = []
+  for i in 1..<66 {
+    let current = @token.issue(
+      key=b"shared",
+      identifier=Bytes::make(1, i.to_byte()),
+    )
+    if i == 64 {
+      ds.push(root.prepare_for_request(current))
+      assert_true(denied(root, ds) is None)
+      ignore(ds.pop())
+    }
+    let next = current.third_party(
+      key=b"shared",
+      identifier=Bytes::make(1, (i + 1).to_byte()),
+      nonce=Bytes::make(24, i.to_byte()),
+    )
+    ds.push(root.prepare_for_request(next))
+  }
+  assert_true(denied(root, ds) is Some(WorkLimit))
+}
