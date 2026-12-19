@@ -2,7 +2,7 @@
 /// The verifier builds facts from the actual request.
 fn allowed(m : @token.Macaroon, verb : Bytes) -> Bool {
   try {
-    @verifier.verify(m, key=b"demo only", exact=[
+    @verifier.verify(m, key=b"demo only", expected_identifier=b"report-7", exact=[
       b"path = /reports/7",
       b"method = " + verb,
     ])

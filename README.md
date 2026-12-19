@@ -20,10 +20,10 @@ DELETE denied
 ```moonbit
 let root = @token.issue(key=b"demo only", identifier=b"report-7", location=b"reports")
 let link = root.restrict(b"path = /reports/7").restrict(b"method = GET")
-@verifier.verify(link, key=b"demo only", exact=[b"path = /reports/7", b"method = GET"])
+@verifier.verify(link, key=b"demo only", expected_identifier=b"report-7", exact=[b"path = /reports/7", b"method = GET"])
 ```
 
-在自己的 MoonBit 模块中使用时，依赖名为 `wccerty/macaroon`，在 `moon.pkg` 中按需导入 `"wccerty/macaroon/token"`、`"wccerty/macaroon/verifier"` 和 `"wccerty/macaroon/codec"`。上面的短密钥仅用于演示。完整错误处理见下方源码。
+在自己的 MoonBit 模块中使用时，依赖名为 `wccerty/macaroon`，在 `moon.pkg` 中按需导入 `"wccerty/macaroon/token"`、`"wccerty/macaroon/verifier"` 和 `"wccerty/macaroon/codec"`。这里的 `expected_identifier` 来自服务端对目标报表的授权记录。同一密钥可以签发多张令牌，传入该参数可拒绝标识符不匹配的令牌。省略时由应用自行核对授权范围。上面的短密钥仅用于演示。完整错误处理见下方源码。
 
 ## 实战配方
 
@@ -57,7 +57,7 @@ let link = root.restrict(b"path = /reports/7").restrict(b"method = GET")
 **调用方负责的安全决策**
 
 - 根密钥和第三方密钥应独立、高熵、保密。令牌和签名属于持有者凭证，避免记录到日志。`location` 仅用于路由，未被签名保护，不能用来决定权限或直接信任网络地址。
-- 只对已验证的令牌授权。应用应核对令牌标识符对应的资源和权限，根据真实请求构造条件事实，不能把令牌内的条件原样当作已满足事实。错误如 `BadSignature`、`Unsatisfied(index)`、`MissingDischarge(index)`、`InvalidBox(index)` 和 `BadBinding` 用于内部诊断，对外统一拒绝。
+- 只对已验证的令牌授权。应用应核对令牌标识符对应的资源和权限，根据真实请求构造条件事实，不能把令牌内的条件原样当作已满足事实。错误如 `BadSignature`、`WrongIdentifier`、`Unsatisfied(index)`、`MissingDischarge(index)`、`InvalidBox(index)` 和 `BadBinding` 用于内部诊断，对外统一拒绝。
 - 绑定阻止把凭证挪到另一根签名。同一整套凭证仍可重复使用。一次性访问需要服务端追踪挑战状态，限时访问需要用可信时钟验证有效期。
 - 验证器检测循环，单次最多检查 4096 个令牌实例（含根），嵌套上限为 64 层，超限拒绝。调用方应限制不可信输入的总大小。固定长度标签和签名比较遍历全部字节。实现未经独立安全审计，未验证各后端的恒定时间特性。
 - 范围不包括 HTTP/gRPC 中间件、网络传输协议、密钥管理服务、外部数据库存储或自定义加密套件。

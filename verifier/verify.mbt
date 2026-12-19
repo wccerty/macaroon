@@ -3,6 +3,7 @@
 #derive(Eq)
 pub suberror Denied {
   BadSignature
+  WrongIdentifier
   Unsatisfied(Int32)
   MissingDischarge(Int32)
   InvalidBox(Int32)
@@ -16,7 +17,7 @@ priv struct Request {
   root : Bytes
   proofs : Map[Bytes, Array[Int32]]
   discharges : Array[@token.Macaroon]
-  exact : Array[Bytes]
+  exact : Map[Bytes, Unit]
   general : (Bytes) -> Bool
   active : Array[Bool]
   mut remaining : Int32
@@ -24,15 +25,26 @@ priv struct Request {
 
 ///|
 /// Supply request facts from trusted context. Callbacks must be pure predicates.
+/// If set, expected_identifier is a trusted root ID, independent of any discharge CID.
 /// Each matching discharge is evaluated, including alternatives with the same CID.
 pub fn verify(
   root : @token.Macaroon,
   key~ : Bytes,
+  expected_identifier? : Bytes,
   exact~ : Array[Bytes] = [],
   general~ : (Bytes) -> Bool = _ => false,
   discharges~ : Array[@token.Macaroon] = [],
 ) -> Unit raise Denied {
+  let keys = authenticate(root, @crypto.derive_key(key), None)
+  if expected_identifier is Some(id) && root.identifier != id {
+    raise WrongIdentifier
+  }
+  let facts : Map[Bytes, Unit] = Map([])
+  for fact in exact {
+    facts[fact] = ()
+  }
   let proofs : Map[Bytes, Array[Int32]] = Map([])
+  let discharges = if keys.is_empty() { [] } else { discharges.copy() }
   for i, d in discharges {
     match proofs.get(d.identifier) {
       Some(indices) => indices.push(i)
@@ -42,24 +54,22 @@ pub fn verify(
   let req : Request = {
     root: root.signature,
     proofs,
-    discharges: discharges.copy(),
-    exact: exact.copy(),
+    discharges,
+    exact: facts,
     general,
     active: Array::make(discharges.length(), false),
-    remaining: 4096,
+    remaining: 4095, // The root consumes one of 4096 checks.
   }
-  req.check(root, @crypto.derive_key(key), 0)
+  req.check(root, keys, 0)
 }
 
 ///|
-fn Request::check(
-  self : Request,
+/// Retain only the signing keys needed for the VID checks in the next pass.
+fn authenticate(
   m : @token.Macaroon,
   derived : Bytes,
-  depth : Int32,
-) -> Unit raise Denied {
-  guard depth <= 64 && self.remaining > 0 else { raise WorkLimit }
-  self.remaining -= 1
+  root : Bytes?,
+) -> Array[Bytes] raise Denied {
   // Check the entire chain before passing any predicates to application code.
   let mut sig = @crypto.hmac(derived, m.identifier)
   let keys : Array[Bytes] = []
@@ -69,13 +79,26 @@ fn Request::check(
     }
     sig = caveat.update(sig)
   }
-  if depth == 0 {
-    guard @crypto.equal(sig, m.signature) else { raise BadSignature }
-  } else {
-    guard @crypto.equal(@token.bind(self.root, sig), m.signature) else {
-      raise BadBinding
+  match root {
+    None => {
+      guard @crypto.equal(sig, m.signature) else { raise BadSignature }
+    }
+    Some(r) => {
+      guard @crypto.equal(@token.bind(r, sig), m.signature) else {
+        raise BadBinding
+      }
     }
   }
+  keys
+}
+
+///|
+fn Request::check(
+  self : Request,
+  m : @token.Macaroon,
+  keys : Array[Bytes],
+  depth : Int32,
+) -> Unit raise Denied {
   let mut next = 0
   for i, c in m.caveats {
     match c.vid {
@@ -98,9 +121,13 @@ fn Request::check(
           if self.active[index] {
             continue
           }
+          guard depth < 64 && self.remaining > 0 else { raise WorkLimit }
+          self.remaining -= 1
           self.active[index] = true
           try {
-            self.check(self.discharges[index], key, depth + 1)
+            let proof = self.discharges[index]
+            let child_keys = authenticate(proof, key, Some(self.root))
+            self.check(proof, child_keys, depth + 1)
             ok = true
           } catch {
             WorkLimit => raise WorkLimit
