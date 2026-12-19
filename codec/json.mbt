@@ -1,0 +1,127 @@
+///|
+/// Compact uses readable identifiers where possible and Base64 for signatures and VIDs.
+pub(all) enum BinaryEncoding {
+  Compact
+  Hex
+  Base64
+}
+
+///|
+fn put(
+  obj : Map[String, Json],
+  name : String,
+  data : Bytes,
+  mode : BinaryEncoding,
+) -> Unit {
+  if mode is Hex {
+    obj[name + "hex"] = Json::string(@hex.encode(data))
+    return
+  }
+  if mode is Compact && (name == "i" || name == "l") {
+    try {
+      let value = text(data)
+      obj[name] = Json::string(value)
+      return
+    } catch {
+      _ => ()
+    }
+  }
+  obj[name + "64"] = Json::string(b64(data))
+}
+
+///|
+pub fn encode_json(
+  m : @token.Macaroon,
+  mode~ : BinaryEncoding = Compact,
+) -> String raise WireError {
+  let root : Map[String, Json] = { "v": Json::number(2) }
+  if m.location is Some(l) {
+    put(root, "l", l, Compact)
+  }
+  put(root, "i", m.identifier, mode)
+  let cs : Array[Json] = []
+  for c in m.caveats {
+    let fields : Map[String, Json] = Map([])
+    if c.location is Some(l) {
+      put(fields, "l", l, Compact)
+    }
+    put(fields, "i", c.identifier, mode)
+    if c.vid is Some(vid) {
+      put(fields, "v", vid, mode)
+    }
+    cs.push(Json::object(fields))
+  }
+  root["c"] = Json::array(cs)
+  put(root, "s", signature(m.signature), mode)
+  Json::object(root).stringify(escape_slash=false)
+}
+
+///|
+fn read_data(
+  fields : Map[String, Json],
+  name : String,
+) -> Bytes? raise WireError {
+  let mut data = None
+  for suffix in ["", "64", "hex", "16"] {
+    let field = name + suffix
+    if fields.remove_and_get(field) is Some(value) {
+      guard data is None else { raise Conflict(name) }
+      guard value is String(s) else { raise BadField(field) }
+      data = Some(
+        match suffix {
+          "" => @utf8.encode(s)
+          "64" => unbase(s)
+          _ => unhex(s)
+        },
+      )
+    }
+  }
+  data
+}
+
+///|
+fn required(fields : Map[String, Json], key : String) -> Bytes raise WireError {
+  guard read_data(fields, key) is Some(value) else { raise BadField(key) }
+  value
+}
+
+///|
+fn exhausted(fields : Map[String, Json]) -> Unit raise WireError {
+  for key, _ in fields {
+    raise BadField(key)
+  }
+}
+
+///|
+pub fn decode_json(s : String) -> @token.Macaroon raise WireError {
+  let doc = @json.parse(s, reject_duplicate_keys=true) catch {
+    _ => raise BadJson
+  }
+  guard doc is Object(root) else { raise BadJson }
+  match root.remove_and_get("v") {
+    Some(String("2")) | Some(Number(2.0, ..)) => ()
+    _ => raise BadField("v")
+  }
+  let location = read_data(root, "l")
+  let identifier = required(root, "i")
+  let sig = signature(required(root, "s"))
+  guard root.remove_and_get("c") is Some(Array(items)) else {
+    raise BadField("c")
+  }
+  exhausted(root)
+  let cs : Array[@token.Caveat] = []
+  for item in items {
+    guard item is Object(fields) else { raise BadField("c") }
+    let cid = required(fields, "i")
+    let vid = read_data(fields, "v")
+    let hint = read_data(fields, "l")
+    exhausted(fields)
+    cs.push({ location: hint, identifier: cid, vid, })
+  }
+  {
+    location,
+    identifier,
+    caveats: ReadOnlyArray::from_array(cs),
+    signature: sig,
+  }
+}
