@@ -51,3 +51,58 @@ test "libmacaroons README bank account, zero nonce fixture only" {
     },
   )
 }
+
+///|
+test "default nonce follows host entropy availability" {
+  let root = @token.issue(key=b"k", identifier=b"r")
+  match @env.rand(24) {
+    Some(_) => {
+      let a = root.third_party(key=b"service", identifier=b"challenge")
+      let b = root.third_party(key=b"service", identifier=b"challenge")
+      guard a.caveats[0].vid is Some(first) && b.caveats[0].vid is Some(second) else {
+        fail("missing box")
+      }
+      assert_eq(first.length(), 72)
+      assert_eq(second.length(), 72)
+      assert_true(first[:24] != second[:24])
+      assert_true(a.signature != b.signature)
+      assert_true(
+        @crypto.unseal(root.signature, first) ==
+        Some(@crypto.derive_key(b"service")),
+      )
+    }
+    None =>
+      assert_true(
+        try {
+          ignore(root.third_party(key=b"service", identifier=b"challenge"))
+          false
+        } catch {
+          EntropyUnavailable => true
+          _ => false
+        },
+      )
+  }
+}
+
+///|
+test "third-party issuance rejects malformed previous signatures" {
+  let root = @token.issue(key=b"k", identifier=b"id")
+  for n in [0, 31, 33] {
+    let invalid : @token.Macaroon = { ..root, signature: Bytes::make(n, 0), }
+    assert_true(
+      try {
+        ignore(
+          invalid.third_party(
+            key=b"s",
+            identifier=b"id",
+            nonce=Bytes::make(24, 1),
+          ),
+        )
+        false
+      } catch {
+        InvalidSignatureLength => true
+        _ => false
+      },
+    )
+  }
+}
