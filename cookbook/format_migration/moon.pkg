@@ -1,0 +1,7 @@
+import {
+  "wccerty/macaroon/token",
+  "wccerty/macaroon/verifier",
+  "wccerty/macaroon/codec",
+}
+
+pkgtype(kind: "executable")
