@@ -48,7 +48,7 @@
 {"v":2,"l":"http://example.org/","i":"keyid","c":[{"i":"account = 3735928559"}],"s64":"9UgH9txu34i_D3MGs4IlYqNiUz2_czm6YXZdpL0lnYc"}
 ```
 
-根的 `v` 是版本。[格式文档](https://github.com/rescrv/libmacaroons/blob/ca0211d8633c270b73e803cf7c2269f3b81cf530/doc/format.txt) 写为 `"2"`，三份官方 JSON 样本均写为数字 `2`。读取兼容两者，写出采用样本形式。根对象必须包含版本、标识符、条件数组和签名。签名解码后必须为 32 字节。每个条件对象必须包含标识符。
+根的 `v` 是版本。[格式文档](https://github.com/rescrv/libmacaroons/blob/ca0211d8633c270b73e803cf7c2269f3b81cf530/doc/format.txt) 写为 `"2"`，三份官方 JSON 样本均写为数字 `2`。读取时只接受这两种写法，写出采用样本形式。解析数字时保留原始字面量，避免将 `2.0000000000000001` 等输入舍入后误认为版本 `2`。根对象必须包含版本、标识符、条件数组和签名。签名解码后必须为 32 字节。每个条件对象必须包含标识符。
 
 同一标识符 `4f 75 3f 54` 的等价写法如下。每次只选一种。
 

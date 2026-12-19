@@ -94,12 +94,16 @@ fn exhausted(fields : Map[String, Json]) -> Unit raise WireError {
 
 ///|
 pub fn decode_json(s : String) -> @token.Macaroon raise WireError {
-  let doc = @json.parse(s, reject_duplicate_keys=true) catch {
+  let doc = @json.parse(
+    s,
+    reject_duplicate_keys=true,
+    preserve_number_repr=true,
+  ) catch {
     _ => raise BadJson
   }
   guard doc is Object(root) else { raise BadJson }
   match root.remove_and_get("v") {
-    Some(String("2")) | Some(Number(2.0, ..)) => ()
+    Some(String("2")) | Some(Number(_, repr=Some("2"))) => ()
     _ => raise BadField("v")
   }
   let location = read_data(root, "l")
