@@ -1,0 +1,97 @@
+# 同一张令牌的三种线格式
+
+以下使用 `test/unit/serialization_2` 的数据。参考文件中每行的最外层 Base64 属于测试容器，先剥掉一层才得到实际传输内容。v1 此时仍是 Base64 文本，v2 已是原始字节，v2 JSON 已是 JSON 文本。
+
+| 字段 | v1 包标签 | v2 类型 | JSON 名称 | 本例内容 |
+| --- | --- | --- | --- | --- |
+| 根位置 | `location` | 1 | `l` | `http://example.org/` |
+| 根标识符 | `identifier` | 2 | `i` | `keyid` |
+| 条件标识符 | `cid` | 2 | `c[0].i` | `account = 3735928559` |
+| 第三方位置 | `cl` | 1 | `c[n].l` | 无 |
+| 验证标识符 | `vid` | 4 | `c[n].v` | 无 |
+| 签名 | `signature` | 6 | `s` | 32 个字节，见下文 |
+
+### v1 · 先拆外层，再按包长读
+
+每包为四个 ASCII 十六进制数字、标签、一个空格、原始值和 LF。包长包括前缀本身。下图中 `<sig>` 代指原始签名字节，`\n` 代指一个 LF。
+
+```text
+0021location http://example.org/\n
+0015identifier keyid\n
+001dcid account = 3735928559\n
+002fsignature <sig>\n
+```
+
+例如 `002f` 是 47，即 4 + 9 + 1 + 32 + 1。数据内部可含 LF、空格或 NUL，不能按行切分。根标识符之后按顺序读每组 `cid [vid] [cl]`，最后只读一个签名。写出时将整个包序列编码为 Base64url，不加填充。
+
+### v2 · 每个字段由类型、长度和值组成
+
+版本固定为一个 `02`。字段类型和长度均为无符号 varint，低 7 位在先，最高位表示还有后续字节。例如长度 260 编为 `84 02`。单字节 `00` 结束一节，不跟长度。下面左侧为十六进制，右侧为说明。
+
+```text
+02                                                        version
+01 13 68 74 74 70 3a 2f 2f 65 78 61 6d 70 6c 65 2e 6f 72 67 2f   location
+02 05 6b 65 79 69 64                                      identifier
+00                                                        end header
+02 14 61 63 63 6f 75 6e 74 20 3d 20 33 37 33 35 39 32 38 35 35 39   cid
+00                                                        end caveat
+00                                                        end caveats
+06 20 f5 48 07 f6 dc 6e df 88 bf 0f 73 06 b3 82 25 62
+      a3 62 53 3d bf 73 39 ba 61 76 5d a4 bd 25 9d 87    signature
+```
+
+第三方条件在当前节中依次写入可选位置、标识符、VID 和结束字节。没有任何条件时，头部结束字节后仍需要一个条件列表结束字节。解码在切片前检查剩余长度，拒绝越界、未知标签、字段乱序、重复字段和尾随数据。
+
+### v2 JSON · 区分根版本和条件里的 VID
+
+```json
+{"v":2,"l":"http://example.org/","i":"keyid","c":[{"i":"account = 3735928559"}],"s64":"9UgH9txu34i_D3MGs4IlYqNiUz2_czm6YXZdpL0lnYc"}
+```
+
+根的 `v` 是版本。[格式文档](https://github.com/rescrv/libmacaroons/blob/ca0211d8633c270b73e803cf7c2269f3b81cf530/doc/format.txt) 写为 `"2"`，三份官方 JSON 样本均写为数字 `2`。读取兼容两者，写出采用样本形式。根对象必须包含版本、标识符、条件数组和签名。签名解码后必须为 32 字节。每个条件对象必须包含标识符。
+
+同一标识符 `4f 75 3f 54` 的等价写法如下。每次只选一种。
+
+| 表示 | JSON |
+| --- | --- |
+| UTF-8 | `{"i":"Ou?T"}` |
+| 十六进制 | `{"ihex":"4f753F54"}` 或 `{"i16":"4F753f54"}` |
+| 标准 Base64 | `{"i64":"T3U/VA=="}` 或 `{"i64":"T3U/VA"}` |
+| URL 安全 Base64 | `{"i64":"T3U_VA=="}` 或 `{"i64":"T3U_VA"}` |
+
+- 二进制字段包括根和条件的 `i`、条件内的 `v` 和根签名 `s`。文档规定了 `64` 后缀和十六进制的大小写规则，未给十六进制字段指定名字。本库约定写出 `hex` 后缀，读取也支持 `16`。可互操作的默认输出采用样本中的 UTF-8 与 Base64url 组合。
+- `l` 通常为 Unicode 字符串。若二进制来源的位置字节无法表示为 UTF-8，本库用 `l64` 无损保留。与只识别字符串位置的服务交换时应提供 UTF-8 位置。
+- 条件中的 `v` 表示 VID。文档末尾关于位置与 VID 的文字和二进制语法、README 第三方示例存在冲突。这里依照二进制语法保留位置与 VID，允许第三方凭证同时携带两者。位置仅是提示。编解码器保留 VID 原始数据，验证时必须通过 72 字节长度检查和认证解密。
+- 重复键、同字段多种写法（即使值相同）、非法字符、错误填充、混用两套 Base64 特殊字符、奇数位十六进制、未知成员和错误类型均拒绝。解码后再编码可以改变字段表示，但不改变签名字节或条件顺序。
+
+## 参考数据许可
+
+下列 BSD-3-Clause 声明适用于来自 libmacaroons 的参考测试数据。
+
+```text
+Copyright (c) 2014, Robert Escriva
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification,
+are permitted provided that the following conditions are met:
+
+    * Redistributions of source code must retain the above copyright notice,
+      this list of conditions and the following disclaimer.
+    * Redistributions in binary form must reproduce the above copyright notice,
+      this list of conditions and the following disclaimer in the documentation
+      and/or other materials provided with the distribution.
+    * Neither the name of this project nor the names of its contributors
+      may be used to endorse or promote products derived from this software
+      without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
+ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
+ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
