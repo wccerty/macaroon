@@ -43,6 +43,8 @@ let link = root.restrict(b"path = /reports/7").restrict(b"method = GET")
 | v2 binary | `Bytes` | `decode_v2` / `encode_v2` | 版本字节、varint 字段和单字节分隔符 |
 | v2 JSON | `String` | `decode_json` / `encode_json` | 默认可读标识符，二进制值用 Base64url。可选 `mode=Hex` 或 `mode=Base64` |
 
+混合格式的字节流可以用 `@codec.decode(data, max_bytes=4096)` 读取。这里的 4096 是示例应用为单条记录设置的字节上限。超限时在解码前返回 `InputTooLarge(actual, limit)`。用 `@codec.encode(m, V1)`、`@codec.encode(m, V2)` 或 `@codec.encode(m, V2Json)` 写出对应格式的字节。已知输入格式时可直接调用表中的专用函数。
+
 三个解码器都返回 `@token.Macaroon`，可直接交给任一编码器。迁移保留字段、条件顺序和签名。v1 每包最多 65535 字节，超限显式报错。见[同一份令牌的字节和 JSON 对照](docs/wire-formats.md)，包括版本差异、十六进制字段名约定、填充与冲突处理。
 
 ## 密码链与安全边界

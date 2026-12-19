@@ -1,6 +1,7 @@
 ///|
 #derive(Eq)
 pub suberror WireError {
+  InputTooLarge(Int32, Int32)
   Truncated(Int32)
   BadLength(Int32)
   BadTag(Int32)

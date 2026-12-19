@@ -4,10 +4,11 @@ fn migrate() -> Unit raise {
   let old = @token.issue(key~, identifier=b"\xff\x00\x01").restrict(
     b"archive = 12",
   )
-  let legacy = @codec.encode_v1(old)
-  let binary = @codec.encode_v2(@codec.decode_v1(legacy))
-  let json = @codec.encode_json(@codec.decode_v2(binary))
-  let restored = @codec.decode_json(json)
+  // Each archive record has a byte budget and can be in any supported format.
+  let legacy = @codec.encode(old, V1)
+  let binary = @codec.encode(@codec.decode(legacy, max_bytes=4096), V2)
+  let json = @codec.encode(@codec.decode(binary, max_bytes=4096), V2Json)
+  let restored = @codec.decode(json, max_bytes=4096)
   guard old == restored else { fail("wire mismatch") }
   @verifier.verify(restored, key~, general=condition => {
     condition == b"archive = 12"
