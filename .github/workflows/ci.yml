@@ -20,6 +20,7 @@ jobs:
       - run: moon check --deny-warn
       - run: moon build
       - run: moon test --target all
+      - run: moon test --target all --release
       - name: Check recipe output
         shell: bash
         run: |
