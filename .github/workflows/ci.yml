@@ -1,0 +1,28 @@
+name: MoonBit
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  cookbook:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install MoonBit
+        shell: bash
+        run: |
+          curl --retry 3 -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+      - run: moon version --all
+      - run: moon fmt --check
+      - run: moon check --deny-warn
+      - run: moon build
+      - run: moon test --target all
+      - name: Check recipe output
+        shell: bash
+        run: |
+          test "$(moon run cookbook/readonly_attenuation)" = $'GET allowed\nDELETE denied'
+          test "$(moon run cookbook/third_party_auth)" = $'unbound denied\nbound allowed'
+          test "$(moon run cookbook/format_migration)" = 'v1 -> v2 -> JSON verified'
