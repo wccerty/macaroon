@@ -1,5 +1,6 @@
 import {
   "wccerty/macaroon/crypto",
+  "moonbitlang/core/env",
 }
 
 import {

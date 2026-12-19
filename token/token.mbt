@@ -53,19 +53,27 @@ pub fn Macaroon::restrict(self : Macaroon, condition : Bytes) -> Macaroon {
 ///|
 #derive(Eq)
 pub suberror SealError {
+  EntropyUnavailable
   InvalidNonceLength
   InvalidSignatureLength
 }
 
 ///|
-/// Supply 24 fresh CSPRNG bytes for every encryption under the same signature.
+/// Use host entropy by default. An explicit nonce must be 24 fresh CSPRNG bytes.
 pub fn Macaroon::third_party(
   self : Macaroon,
   key~ : Bytes,
   identifier~ : Bytes,
   location? : Bytes,
-  nonce~ : Bytes,
+  nonce? : Bytes,
 ) -> Macaroon raise SealError {
+  let nonce = match nonce {
+    Some(n) => n
+    None => {
+      guard @env.rand(24) is Some(n) else { raise EntropyUnavailable }
+      n
+    }
+  }
   guard nonce.length() == 24 else { raise InvalidNonceLength }
   guard @crypto.seal(self.signature, nonce, @crypto.derive_key(key))
     is Some(vid) else {
