@@ -18,6 +18,7 @@ pub suberror WireError {
 priv struct Reader {
   data : Bytes
   mut pos : Int32
+  mut tag_at : Int32
 }
 
 ///|

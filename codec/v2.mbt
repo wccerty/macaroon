@@ -55,6 +55,7 @@ fn Reader::varint(self : Reader) -> Int32 raise WireError {
 ///|
 fn Reader::tag(self : Reader) -> Int32 raise WireError {
   let start = self.pos
+  self.tag_at = start
   let n = self.varint()
   guard n != 0 || self.pos == start + 1 else { raise BadTag(start) }
   n
@@ -72,16 +73,16 @@ fn Reader::header(
 ) -> (Bytes?, Bytes) raise WireError {
   let hint = if first == 1 { Some(self.value()) } else { None }
   let tag = if first == 1 { self.tag() } else { first }
-  guard tag == 2 else { raise BadTag(self.pos) }
+  guard tag == 2 else { raise BadTag(self.tag_at) }
   (hint, self.value())
 }
 
 ///|
 pub fn decode_v2(data : Bytes) -> @token.Macaroon raise WireError {
   guard data.get(0) is Some(2) else { raise BadTag(0) }
-  let r : Reader = { data, pos: 1, }
+  let r : Reader = { data, pos: 1, tag_at: 0, }
   let (location, identifier) = r.header(r.tag())
-  guard r.tag() == 0 else { raise BadTag(r.pos) }
+  guard r.tag() == 0 else { raise BadTag(r.tag_at) }
   let cs : Array[@token.Caveat] = []
   let mut tag = r.tag()
   while tag != 0 {
@@ -89,16 +90,16 @@ pub fn decode_v2(data : Bytes) -> @token.Macaroon raise WireError {
     let next = r.tag()
     let vid = if next == 4 {
       let v = r.value()
-      guard r.tag() == 0 else { raise BadTag(r.pos) }
+      guard r.tag() == 0 else { raise BadTag(r.tag_at) }
       Some(v)
     } else {
-      guard next == 0 else { raise BadTag(r.pos) }
+      guard next == 0 else { raise BadTag(r.tag_at) }
       None
     }
     cs.push({ location: hint, identifier: cid, vid, })
     tag = r.tag()
   }
-  guard r.tag() == 6 else { raise BadTag(r.pos) }
+  guard r.tag() == 6 else { raise BadTag(r.tag_at) }
   let sig = signature(r.value())
   guard !r.more() else { raise BadTag(r.pos) }
   {

@@ -38,6 +38,7 @@ pub fn encode_v1(m : @token.Macaroon) -> String raise WireError {
 ///|
 fn Reader::packet(self : Reader) -> (Bytes, Bytes) raise WireError {
   let at = self.pos
+  self.tag_at = at
   let prefix = unhex(text(self.take(4)))
   let n = prefix[0].to_int() * 256 + prefix[1].to_int()
   guard n >= 7 else { raise BadLength(at) }
@@ -50,7 +51,7 @@ fn Reader::packet(self : Reader) -> (Bytes, Bytes) raise WireError {
 
 ///|
 pub fn decode_v1(s : String) -> @token.Macaroon raise WireError {
-  let r : Reader = { data: unbase(s), pos: 0, }
+  let r : Reader = { data: unbase(s), pos: 0, tag_at: 0, }
   let mut pair = r.packet()
   let location = if pair.0 == b"location" {
     let l = pair.1
@@ -59,7 +60,7 @@ pub fn decode_v1(s : String) -> @token.Macaroon raise WireError {
   } else {
     None
   }
-  guard pair.0 == b"identifier" else { raise BadTag(r.pos) }
+  guard pair.0 == b"identifier" else { raise BadTag(r.tag_at) }
   let identifier = pair.1
   let cs : Array[@token.Caveat] = []
   pair = r.packet()
@@ -82,7 +83,8 @@ pub fn decode_v1(s : String) -> @token.Macaroon raise WireError {
     }
     cs.push({ identifier: cid, vid, location: hint, })
   }
-  guard pair.0 == b"signature" && !r.more() else { raise BadTag(r.pos) }
+  guard pair.0 == b"signature" else { raise BadTag(r.tag_at) }
+  guard !r.more() else { raise BadTag(r.pos) }
   {
     location,
     identifier,
