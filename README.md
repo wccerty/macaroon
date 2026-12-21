@@ -45,6 +45,8 @@ let link = root.restrict(b"path = /reports/7").restrict(b"method = GET")
 
 混合格式的字节流可以用 `@codec.decode(data, max_bytes=4096)` 读取。这里的 4096 是示例应用为单条记录设置的字节上限。超限时在解码前返回 `InputTooLarge(actual, limit)`。用 `@codec.encode(m, V1)`、`@codec.encode(m, V2)` 或 `@codec.encode(m, V2Json)` 写出对应格式的字节。已知输入格式时可直接调用表中的专用函数。
 
+v1 接受 `cid vid cl` 和 `cid cl vid` 两种顺序，写出统一采用前者。v2 JSON 默认要求根对象有 `v` 和 `c`。读取 pymacaroons 的省略写法时可显式调用 `@codec.decode_json(s, pymacaroons=true)` 或 `@codec.decode(data, pymacaroons=true)`。仅在字段缺失时补入版本 2 和空条件列表。已提供的版本仍须是数字 `2` 或字符串 `"2"`，`2.0`、`2e0` 和 `null` 均被拒绝。
+
 三个解码器都返回 `@token.Macaroon`，可直接交给任一编码器。迁移保留字段、条件顺序和签名。v1 每包最多 65535 字节，超限显式报错。见[同一份令牌的字节和 JSON 对照](docs/wire-formats.md)，包括版本差异、十六进制字段名约定、填充与冲突处理。
 
 ## 密码链与安全边界

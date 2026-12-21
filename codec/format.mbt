@@ -22,6 +22,7 @@ pub fn encode(m : @token.Macaroon, format : Format) -> Bytes raise WireError {
 pub fn decode(
   data : Bytes,
   max_bytes? : Int32,
+  pymacaroons~ : Bool = false,
 ) -> @token.Macaroon raise WireError {
   if max_bytes is Some(limit) && data.length() > limit {
     raise InputTooLarge(data.length(), limit)
@@ -32,7 +33,7 @@ pub fn decode(
   }
   let s = text(data)
   if s.trim_start(chars=" \n\t\r").has_prefix("{") {
-    decode_json(s)
+    decode_json(s, pymacaroons~)
   } else {
     decode_v1(s)
   }
