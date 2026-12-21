@@ -67,19 +67,19 @@ pub fn decode_v1(s : String) -> @token.Macaroon raise WireError {
   while pair.0 == b"cid" {
     let cid = pair.1
     pair = r.packet()
-    let vid = if pair.0 == b"vid" {
-      let v = pair.1
+    // A CID owns both optional packets, in either order. Even an empty
+    // packet occupies its slot, so a duplicate cannot overwrite it.
+    let mut vid = None
+    let mut hint = None
+    while pair.0 == b"vid" || pair.0 == b"cl" {
+      if pair.0 == b"vid" {
+        guard vid is None else { raise BadTag(r.tag_at) }
+        vid = Some(pair.1)
+      } else {
+        guard hint is None else { raise BadTag(r.tag_at) }
+        hint = Some(pair.1)
+      }
       pair = r.packet()
-      Some(v)
-    } else {
-      None
-    }
-    let hint = if pair.0 == b"cl" {
-      let l = pair.1
-      pair = r.packet()
-      Some(l)
-    } else {
-      None
     }
     cs.push({ identifier: cid, vid, location: hint, })
   }
