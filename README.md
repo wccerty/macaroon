@@ -85,4 +85,6 @@ moon test verifier -v
 
 从 [crypto](crypto/) 的 HMAC 和 secretbox 到 [token](token/) 的不可变令牌，再到 [codec](codec/) 和 [verifier](verifier/)，运行时仅依赖 MoonBit 核心库。测试直接内置参考数据，无需联网或安装上游库。CI 在调试和优化构建中分别运行四个后端。加密测试用一组独立生成的 libsodium 参考摘要核对 512 次连续封装，每次将封装结果纳入下一轮输入。
 
+跨语言测试使用 [pymacaroons 0.13.0](https://pypi.org/project/pymacaroons/0.13.0/) 生成的[固定向量](codec/pymacaroons_test.mbt)，覆盖三种格式下的第一方与第三方条件、空条件、未绑定、正确绑定和错绑凭证。运行 `moon test codec/pymacaroons_test.mbt` 即可复现，无需安装 Python。
+
 本项目按 [Apache-2.0](LICENSE) 发布，为纯 MoonBit 独立实现，未复制任何上游实现代码。协议和测试参考 [libmacaroons](https://github.com/rescrv/libmacaroons/tree/ca0211d8633c270b73e803cf7c2269f3b81cf530)（BSD-3-Clause）的格式文档、README 示例、`test/issue_48` 和 `test/unit`。在 [reference_test.mbt](codec/reference_test.mbt) 中可按原文件名核对 16 条验证向量（6 授权、10 拒绝）和 3 组序列化数据。参考数据的版权与许可见[线格式文档](docs/wire-formats.md#参考数据许可)。
