@@ -4,6 +4,7 @@
 pub suberror Denied {
   BadSignature
   WrongIdentifier
+  WrongLocation
   Unsatisfied(Int32)
   MissingDischarge(Int32)
   InvalidBox(Int32)
@@ -19,6 +20,7 @@ priv struct Request {
   discharges : Array[@token.Macaroon]
   exact : Map[Bytes, Unit]
   general : (Bytes) -> Bool
+  check_locations : (@token.Macaroon) -> Bool
   active : Array[Bool]
   mut remaining : Int32
 }
@@ -26,11 +28,14 @@ priv struct Request {
 ///|
 /// Supply request facts from trusted context. Callbacks must be pure predicates.
 /// If set, expected_identifier is a trusted root ID, independent of any discharge CID.
+/// check_locations may pin unsigned location and CL hints to trusted configuration.
+/// It runs after signature verification for the root and each candidate proof.
 /// Each matching discharge is evaluated, including alternatives with the same CID.
 pub fn verify(
   root : @token.Macaroon,
   key~ : Bytes,
   expected_identifier? : Bytes,
+  check_locations~ : (@token.Macaroon) -> Bool = _ => true,
   exact~ : Array[Bytes] = [],
   general~ : (Bytes) -> Bool = _ => false,
   discharges~ : Array[@token.Macaroon] = [],
@@ -57,6 +62,7 @@ pub fn verify(
     discharges,
     exact: facts,
     general,
+    check_locations,
     active: Array::make(discharges.length(), false),
     remaining: 4095, // The root consumes one of 4096 checks.
   }
@@ -99,6 +105,7 @@ fn Request::check(
   keys : Array[Bytes],
   depth : Int32,
 ) -> Unit raise Denied {
+  guard (self.check_locations)(m) else { raise WrongLocation }
   let mut next = 0
   for i, c in m.caveats {
     match c.vid {
