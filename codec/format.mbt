@@ -33,7 +33,7 @@ pub fn decode(
   }
   let s = text(data)
   if s.trim_start(chars=" \n\t\r").has_prefix("{") {
-    decode_json(s, pymacaroons~)
+    parse_json(s, pymacaroons~)
   } else {
     decode_v1(s)
   }

@@ -93,10 +93,38 @@ fn exhausted(fields : Map[String, Json]) -> Unit raise WireError {
 }
 
 ///|
+/// The JSON parser checks escaped surrogates. A native String passed through
+/// an FFI can also contain a raw, unpaired UTF-16 unit. Reject it before any
+/// backend can replace it or trap while encoding the signed bytes.
+fn validate_units(s : String) -> Unit raise WireError {
+  let mut pending = false
+  for unit in s.code_units() {
+    if pending {
+      guard unit.is_trailing_surrogate() else { raise BadJson }
+      pending = false
+    } else {
+      guard !unit.is_trailing_surrogate() else { raise BadJson }
+      pending = unit.is_leading_surrogate()
+    }
+  }
+  guard !pending else { raise BadJson }
+}
+
+///|
 /// Opt in to pymacaroons' omitted version and empty caveat list.
 pub fn decode_json(
   s : String,
   pymacaroons~ : Bool = false,
+) -> @token.Macaroon raise WireError {
+  validate_units(s)
+  parse_json(s, pymacaroons~)
+}
+
+///|
+/// Input is known to be well-formed Unicode (from strict UTF-8 or validate_units).
+fn parse_json(
+  s : String,
+  pymacaroons~ : Bool,
 ) -> @token.Macaroon raise WireError {
   let doc = @json.parse(
     s,
