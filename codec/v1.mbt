@@ -16,10 +16,17 @@ fn packet(
 }
 
 ///|
-pub fn encode_v1(m : @token.Macaroon) -> String raise WireError {
+/// Use libmacaroons=true for C readers that require a leading location packet.
+/// This maps a missing root or discharge location to an explicit empty hint.
+pub fn encode_v1(
+  m : @token.Macaroon,
+  libmacaroons~ : Bool = false,
+) -> String raise WireError {
   let out = @buffer.Buffer()
   if m.location is Some(l) {
     packet(out, b"location", l)
+  } else if libmacaroons {
+    packet(out, b"location", b"")
   }
   packet(out, b"identifier", m.identifier)
   for c in m.caveats {

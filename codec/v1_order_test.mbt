@@ -117,3 +117,53 @@ test "v1 signatures must be exactly 32 raw bytes and end the stream" {
     assert_true(rejects_packets(header + bad))
   }
 }
+
+///|
+test "libmacaroons v1 emits a location packet even when no routing hint exists" {
+  let key = b"moon-root-key"
+  let base = @token.issue(key~, identifier=b"report-7")
+  let root = base
+    .restrict(b"method = GET")
+    .third_party(
+      key=b"moon-shared",
+      identifier=b"session-19",
+      location=b"mfa-service",
+      nonce=Bytes::makei(24, i => i.to_byte()),
+    )
+  let plain = @token.issue(key=b"moon-shared", identifier=b"session-19").restrict(
+    b"mfa = ok",
+  )
+  let bound = root.prepare_for_request(plain)
+  fn send(m : @token.Macaroon) -> @token.Macaroon raise {
+    let ordinary = @codec.encode_v1(m)
+    let wire = @codec.encode_v1(m, libmacaroons=true)
+    assert_true(
+      @base64.decode(wire, url_safe=true) ==
+      b"000elocation \n" + @base64.decode(ordinary, url_safe=true),
+    )
+    let received = @codec.decode_v1(wire)
+    assert_true(received == { ..m, location: Some(b""), })
+    assert_true(@codec.decode_v1(ordinary) == m)
+    assert_eq(@codec.encode_v1(received, libmacaroons=true), wire)
+    return received
+  }
+  @verifier.verify(send(base), key~)
+  let grant = send(root)
+  let facts = [b"method = GET", b"mfa = ok"]
+  @verifier.verify(grant, key~, exact=facts, discharges=[send(bound)])
+  let unbound = send(plain)
+  assert_true(
+    try {
+      @verifier.verify(grant, key~, exact=facts, discharges=[unbound])
+      false
+    } catch {
+      BadBinding => true
+      _ => false
+    },
+  )
+  let located = @token.issue(key~, identifier=b"report-7", location=b"reports")
+  assert_eq(
+    @codec.encode_v1(located, libmacaroons=true),
+    @codec.encode_v1(located),
+  )
+}

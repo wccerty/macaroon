@@ -23,6 +23,8 @@
 
 ### v1 · 先拆外层，再按包长读
 
+[libmacaroons 的 v1 读取器](https://github.com/rescrv/libmacaroons/blob/ca0211d8633c270b73e803cf7c2269f3b81cf530/v1.c#L231-L260) 要求首包为 `location`。向该读取器发送时，对主令牌和每份 discharge 分别调用 `@codec.encode_v1(m, libmacaroons=true)`。若缺少位置，写出会在标识符前补入 `000elocation \n`。接收端看到的位置是 `Some(b"")`，签名和绑定不变。已有位置的令牌不受影响。若业务区分缺失与空值，应在签发时约定位置。默认写出保留该区别。
+
 每包为四个 ASCII 十六进制数字、标签、一个空格、原始值和 LF。包长包括前缀本身。下图中 `<sig>` 代指原始签名字节，`\n` 代指一个 LF。
 
 ```text
