@@ -11,8 +11,10 @@
 安装 [MoonBit 工具链](https://www.moonbitlang.com/download/)，在自己的模块根目录添加依赖。下方接入示例也兼容 `0.1.0`。从 `0.2.0` 起，`encode_v1` 支持可选参数 `libmacaroons=true`。
 
 ```sh
-moon add wccerty/macaroon@0.2.0
+moon add wccerty/macaroon@0.3.0
 ```
+
+从 `0.3.0` 起，可使用 [`decode_request`](docs/api.md#整组凭证解码) 在解析前限制整组凭证的数量和字节数。在源码仓库运行 `moon run cookbook/third_party_auth` 可查看完整示例。
 
 在目标包的 `moon.pkg` 中添加以下测试导入。业务代码使用时去掉 `for "test"`，需要序列化时再加入 `"wccerty/macaroon/codec"`。
 
@@ -62,6 +64,8 @@ other report denied
 | [迁移历史凭证](cookbook/format_migration/main.mbt) · 保留非 UTF-8 标识符 | `moon run cookbook/format_migration` | `v1 -> v2 -> JSON verified`<br>`tampered record denied` |
 
 第二个配方里，签发方与认证方约定一次性挑战标识和独立密钥。认证方完成检查后使用 `issue` 签发 discharge。客户端用最终根令牌调用 `prepare_for_request`，将结果放到 `verify` 的 `discharges` 数组。嵌套凭证也分别绑定到同一个最终根签名。
+
+示例中的保险库通过 `decode_request` 同时读取 v2 二进制根令牌与 JSON 凭证。解析前先检查最多 1 份凭证、每条最多 4096 字节、合计最多 6144 字节。这些数值由应用指定。解码成功后仍须调用 `verify`。
 
 ## 三种序列化格式
 
@@ -114,6 +118,7 @@ moon test
 moon test --target all
 moon test --target all --release
 moon coverage analyze -- -f full_summary
+moon test codec/request_test.mbt -v
 moon test codec/reference_test.mbt -v
 moon test verifier -v
 ```

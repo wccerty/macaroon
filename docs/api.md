@@ -36,6 +36,36 @@
 
 完整流程见[保险库示例](../cookbook/third_party_auth/main.mbt)。绑定不提供单次消费保证，业务端应自行处理过期和重放。
 
+## 整组凭证解码
+
+`0.3.0` 新增 `@codec.decode_request`。当请求包含一张根令牌和多份第三方凭证时，先检查全部输入的数量与长度，再解析任何一条记录。不同记录可以使用不同线格式。以下代码片段假定服务端已取得 `root_wire`、`proof_wires`、`key` 和可信的 `session`。
+
+```moonbit
+let (root, discharges) = @codec.decode_request(
+  root_wire,
+  discharges=proof_wires,
+  max_discharges=4,
+  max_total_bytes=8192,
+  max_record_bytes=4096,
+)
+@verifier.verify(root, key~, expected_identifier=b"vault-7",
+  exact=[b"session = " + session], discharges~)
+```
+
+- `max_discharges` 和 `max_total_bytes` 必填。根令牌只计入字节总数。重复、无关和嵌套凭证逐条计数，返回的凭证顺序与输入一致。
+- `max_record_bytes` 可选，作用于每一条记录，包括根令牌。按传入的原始字节计量，含 v1 外层 Base64 和 JSON 空白。所有上限均允许恰好相等。
+- `pymacaroons=true` 对每条 JSON 生效。默认严格检查版本和条件数组。任一条失败都会中止整组解码。
+
+| `@codec.RequestError` | 处理建议 |
+| --- | --- |
+| `InvalidLimits` | 检查配置，所有上限必须非负。 |
+| `TooManyDischarges(actual, limit)` | 凭证条数超过上限，尚未扫描各条长度。 |
+| `RequestTooLarge(limit)` | 根令牌与凭证合计超过上限。 |
+| `InvalidRoot(error)` | 检查根令牌的 `WireError`，单条超限为 `InputTooLarge(actual, limit)`。 |
+| `InvalidDischarge(i, error)` | 第 i 份凭证有误，索引从 0 开始。保留原始 `WireError`。 |
+
+该接口接收已读入内存的字节数组。传输层仍需限制请求体大小。解码成功只表示格式有效，授权依赖后续验签与业务条件检查。完整流程见[保险库示例](../cookbook/third_party_auth/main.mbt)。
+
 ## 存储和传输
 
 `@codec.encode(m, V1 | V2 | V2Json)` 写出一条 `Bytes` 记录。读取时优先使用 `@codec.decode(data, max_bytes=4096)`，按应用调整单条记录上限。默认不限制大小。另需限制整个请求的大小和凭证数量，验证工作量上限不包含解析和建立索引的成本。

@@ -27,16 +27,25 @@ fn authorize() -> Unit raise {
       m.caveats.all(c => c.location is None)
     }
   }
-  // The current session comes from the vault, independently of the proof.
-  fn check(d : @token.Macaroon, session : Bytes) -> @verifier.Denied? {
+  // The vault receives a binary root and a JSON proof. Reject oversized
+  // requests before parsing, then verify with the current server-side session.
+  let wire = @codec.encode(root, V2)
+  fn check(d : @token.Macaroon, session : Bytes) -> @verifier.Denied? raise {
+    let (grant, discharges) = @codec.decode_request(
+      wire,
+      discharges=[@codec.encode(d, V2Json)],
+      max_discharges=1,
+      max_record_bytes=4096,
+      max_total_bytes=6144,
+    )
     try {
       @verifier.verify(
-        root,
+        grant,
         key~,
         expected_identifier=b"vault-7",
         check_locations~,
         exact=[b"session = " + session],
-        discharges=[d],
+        discharges~,
       )
       None
     } catch {

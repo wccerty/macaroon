@@ -1,4 +1,5 @@
 import {
+  "wccerty/macaroon/codec",
   "wccerty/macaroon/token",
   "wccerty/macaroon/verifier",
 }
