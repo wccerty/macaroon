@@ -1,6 +1,6 @@
 name = "wccerty/macaroon"
 
-version = "0.1.0"
+version = "0.2.0"
 
 readme = "README.md"
 
@@ -11,3 +11,5 @@ license = "Apache-2.0"
 keywords = [ "macaroons", "authorization", "capabilities" ]
 
 description = "Macaroon authorization in pure MoonBit with bound discharges and v1, v2 binary and v2 JSON codecs."
+
+warnings = "+missing_doc"

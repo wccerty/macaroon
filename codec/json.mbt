@@ -30,6 +30,8 @@ fn put(
 }
 
 ///|
+/// Write v2 JSON with explicit version and caveat array. The mode controls
+/// identifiers, VIDs and signatures. Locations always use compact encoding.
 pub fn encode_json(
   m : @token.Macaroon,
   mode~ : BinaryEncoding = Compact,
@@ -111,7 +113,9 @@ fn validate_units(s : String) -> Unit raise WireError {
 }
 
 ///|
-/// Opt in to pymacaroons' omitted version and empty caveat list.
+/// Decode one v2 JSON object without verifying its signature. Reject duplicate
+/// or conflicting fields. Set pymacaroons=true to allow an omitted version
+/// or caveat array (defaults to version 2 or an empty array respectively).
 pub fn decode_json(
   s : String,
   pymacaroons~ : Bool = false,

@@ -1,4 +1,7 @@
 ///|
+/// Wire syntax and size failures. InputTooLarge carries (actual, limit).
+/// Offsets are zero-based in the decoded v1 packet stream or raw v2 bytes.
+/// BadField and Conflict identify a JSON member and its logical name respectively.
 #derive(Eq)
 pub suberror WireError {
   InputTooLarge(Int32, Int32)

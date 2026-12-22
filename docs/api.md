@@ -1,0 +1,55 @@
+# Macaroon API 使用指南
+
+[安装与最小测试](../README.md) · [三种线格式](wire-formats.md) · [许可证和来源](../THIRD_PARTY.md)
+
+在模块根目录运行 `moon info --target all` 可生成各包的 `pkg.generated.mbti`。用 `moon doc --serve` 浏览完整签名与可执行文档示例。业务层通常只需导入 `token`、`verifier` 和 `codec`。
+
+## 签发和委托
+
+| 接口 | 语义 |
+| --- | --- |
+| `@token.issue(key~, identifier~, location?)` | 以原始密钥和标识符签发无条件令牌。签发第三方凭证时传入该挑战的独立密钥和 CID。不要预先调用 `derive_key`。 |
+| `m.restrict(condition)` | 追加必须满足的第一方条件，返回新令牌。按原始字节比较，不自动解析时间、路径或 Unicode。 |
+| `m.third_party(key~, identifier~, location?, nonce?)` | 追加第三方条件。调用方负责安全交付挑战和密钥。默认向宿主请求随机数。同一封装密钥下禁止重用 nonce。 |
+| `root.prepare_for_request(discharge)` | 用最终根签名绑定一份第三方凭证。每一层都绑定到同一个根。根令牌继续追加条件后，应从未绑定凭证重新绑定。 |
+
+`Macaroon` 包含 `identifier`、可选的 `location`、只读的 `caveats` 和 `signature`。每个 `Caveat` 包含 `identifier`、可选的 `location` 和 `vid`。只有 `vid=None` 才是第一方条件。即使是空 VID，也必须走第三方认证。公开结构允许调用方构造数据，字段值须经验证才能授权。
+
+`third_party` 抛出 `@token.SealError` 时，`EntropyUnavailable` 表示宿主无法提供随机数，`InvalidNonceLength` 或 `InvalidSignatureLength` 分别表示长度不等于 24 或 32 字节。熵源不可用时应停止签发，禁止回退到固定值。
+
+## 根据实际请求验证
+
+`@verifier.verify(root, key~, expected_identifier?, check_locations?, exact?, general?, discharges?)` 成功时返回 `Unit`。验证失败抛出 `@verifier.Denied`，业务端应拒绝请求。
+
+1. 使用服务端保存的原始密钥。用 `expected_identifier` 固定目标资源。省略此项时，签名正确的同密钥令牌仍可能属于其他资源。
+2. `check_locations` 默认为允许。只有根或候选凭证自身验签成功才会调用位置检查。位置未经签名，不可直接用于网络访问。
+3. 用当前请求的可信事实填充 `exact`。未精确命中才调用 `general`，默认拒绝。每条第一方条件都必须成立。空条件列表不隐含任何资源或方法限制。
+4. `discharges` 是已绑定凭证的平铺数组。每个第三方条件至少要有一份有效凭证。同一 CID 的候选逐个检查，前一个成功也不会跳过其余候选。回调应无副作用，完整验证返回后才执行业务操作。
+
+| 拒绝原因 | 排查方式 |
+| --- | --- |
+| `BadSignature`、`BadBinding` | 分别检查根密钥与签名链、凭证密钥与最终根绑定，包括签名长度。 |
+| `WrongIdentifier`、`WrongLocation` | 检查服务端资源记录、可信路由配置和位置回调。 |
+| `Unsatisfied(i)` | 失败令牌的第 i 条第一方条件未满足。索引从 0 开始，嵌套时以子令牌为准。 |
+| `InvalidBox(i)`、`MissingDischarge(i)` | 第 i 条 VID 长度或认证错误，或没有匹配 CID 的凭证。 |
+| `Cycle`、`WorkLimit` | 检查循环引用或工作量。最多 64 层凭证、4096 次令牌检查，含根与失败的候选。超过预算会拒绝整个请求。 |
+
+完整流程见[保险库示例](../cookbook/third_party_auth/main.mbt)。绑定不提供单次消费保证，业务端应自行处理过期和重放。
+
+## 存储和传输
+
+`@codec.encode(m, V1 | V2 | V2Json)` 写出一条 `Bytes` 记录。读取时优先使用 `@codec.decode(data, max_bytes=4096)`，按应用调整单条记录上限。默认不限制大小。另需限制整个请求的大小和凭证数量，验证工作量上限不包含解析和建立索引的成本。
+
+已知格式时可直接调用 `encode_v1/decode_v1`、`encode_v2/decode_v2` 或 `encode_json/decode_json`，专用解码入口不带字节预算。v1 和 JSON 使用 `String`，v2 使用裸 `Bytes`。v1 写出时可用 `libmacaroons=true` 补空位置。JSON 支持 `Compact`、`Base64` 和 `Hex`，稀疏 JSON 须显式开启 `pymacaroons=true`。完整例子见[迁移示例](../cookbook/format_migration/main.mbt)。
+
+| `@codec.WireError` | 含义 |
+| --- | --- |
+| `InputTooLarge(actual, limit)` | 原始记录字节数超过预算，尚未解析。 |
+| `Truncated(at)`、`BadLength(at)`、`BadTag(at)` | 截断、包长或类型错误。偏移从 0 开始，v1 使用剥掉 Base64 外层后的偏移。 |
+| `BadSignatureLength` | 签名必须为 32 字节。长度正确仍需验签。 |
+| `BadBase64`、`BadHex`、`BadText` | 检查字母表、填充、十六进制字符和 UTF-8 编码。 |
+| `BadJson`、`BadField(name)`、`Conflict(name)` | JSON 结构、重复键、字段类型、缺失字段、未知成员或同字段多种表示。 |
+
+## 底层接口
+
+`@crypto.hmac`、`derive_key` 和 `hash2` 返回 32 字节摘要。`equal` 对等长输入遍历全部字节。`seal` 接收 32 字节前序签名、24 字节 nonce 和 32 字节派生密钥，返回可选的 72 字节 VID。`unseal` 认证成功才返回派生密钥，长度或认证错误返回 `None`。`Caveat::update` 与 `@token.bind` 仅计算签名，不执行授权。协议公式和审计边界见 [README](../README.md#密码链与安全边界)。

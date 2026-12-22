@@ -19,6 +19,15 @@ pub fn encode(m : @token.Macaroon, format : Format) -> Bytes raise WireError {
 ///|
 /// Recognize the wire form once. An invalid payload never falls back to another
 /// parser. The optional byte budget is applied before any decoding or parsing.
+/// Without max_bytes the record size is unrestricted. Verify before use.
+///
+/// ```moonbit check
+/// test {
+///   let m = @token.issue(key=b"demo", identifier=b"report-7")
+///   let wire = @codec.encode(m, V2)
+///   assert_true(@codec.decode(wire, max_bytes=4096) == m)
+/// }
+/// ```
 pub fn decode(
   data : Bytes,
   max_bytes? : Int32,

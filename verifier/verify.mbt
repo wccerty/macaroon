@@ -14,6 +14,12 @@ pub suberror Denied {
 }
 
 ///|
+const MAX_CHECKS = 4096
+
+///|
+const MAX_DEPTH = 64
+
+///|
 priv struct Request {
   root : Bytes
   proofs : Map[Bytes, Array[Int32]]
@@ -26,11 +32,27 @@ priv struct Request {
 }
 
 ///|
+/// Verify a root token with the raw issuing key. Success returns Unit.
+/// Each first-party condition must match exact or pass general (default deny).
+/// Each third-party condition requires a valid discharge bound to this root.
 /// Supply request facts from trusted context. Callbacks must be pure predicates.
 /// If set, expected_identifier is a trusted root ID, independent of any discharge CID.
 /// check_locations may pin unsigned location and CL hints to trusted configuration.
 /// It runs after signature verification for the root and each candidate proof.
 /// Each matching discharge is evaluated, including alternatives with the same CID.
+/// WorkLimit aborts the entire request beyond 4096 checks including the root
+/// or 64 discharge levels. Limit total input bytes separately.
+///
+/// ```moonbit check
+/// test {
+///   let key = b"demo only"
+///   let root = @token.issue(key~, identifier=b"report-7")
+///   let link = root.restrict(b"method = GET")
+///   @verifier.verify(link, key~, expected_identifier=b"report-7", exact=[
+///     b"method = GET",
+///   ])
+/// }
+/// ```
 pub fn verify(
   root : @token.Macaroon,
   key~ : Bytes,
@@ -64,7 +86,7 @@ pub fn verify(
     general,
     check_locations,
     active: Array::make(discharges.length(), false),
-    remaining: 4095, // The root consumes one of 4096 checks.
+    remaining: MAX_CHECKS - 1,
   }
   req.check(root, keys, 0)
 }
@@ -76,6 +98,14 @@ fn authenticate(
   derived : Bytes,
   root : Bytes?,
 ) -> Array[Bytes] raise Denied {
+  // Public structs can also come directly from callers, bypassing the codecs.
+  guard m.signature.length() == 32 else {
+    if root is None {
+      raise BadSignature
+    } else {
+      raise BadBinding
+    }
+  }
   // Check the entire chain before passing any predicates to application code.
   let mut sig = @crypto.hmac(derived, m.identifier)
   let keys : Array[Bytes] = []
@@ -128,7 +158,7 @@ fn Request::check(
           if self.active[index] {
             continue
           }
-          guard depth < 64 && self.remaining > 0 else { raise WorkLimit }
+          guard depth < MAX_DEPTH && self.remaining > 0 else { raise WorkLimit }
           self.remaining -= 1
           self.active[index] = true
           try {

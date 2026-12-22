@@ -83,6 +83,8 @@ fn sha256(msg : Bytes) -> Bytes {
 }
 
 ///|
+/// Compute HMAC-SHA256 over raw bytes, returning a 32-byte tag.
+/// The key is used directly, without Macaroon key derivation.
 pub fn hmac(key : Bytes, data : Bytes) -> Bytes {
   let key = if key.length() > 64 { sha256(key) } else { key }
   let pad = key + Bytes::make(64 - key.length(), 0)
@@ -92,11 +94,14 @@ pub fn hmac(key : Bytes, data : Bytes) -> Bytes {
 }
 
 ///|
+/// Derive the 32-byte signing key from a raw root or third-party secret.
+/// The high-level token and verifier APIs already perform this step.
 pub fn derive_key(key : Bytes) -> Bytes {
   hmac(b"macaroons-key-generator", key)
 }
 
 ///|
+/// Authenticate two ordered inputs using the Macaroons nested HMAC construction.
 pub fn hash2(key : Bytes, first : Bytes, second : Bytes) -> Bytes {
   hmac(key, hmac(key, first) + hmac(key, second))
 }

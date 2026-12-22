@@ -1,11 +1,13 @@
 ///|
-/// The verifier builds facts from the actual request.
-fn allowed(m : @token.Macaroon, verb : Bytes) -> Bool {
+/// Build facts from the requested report and HTTP method, never from the link.
+fn allowed(link : @token.Macaroon, report : Bytes, verb : Bytes) -> Bool {
   try {
-    @verifier.verify(m, key=b"demo only", expected_identifier=b"report-7", exact=[
-      b"path = /reports/7",
-      b"method = " + verb,
-    ])
+    @verifier.verify(
+      link,
+      key=b"demo only",
+      expected_identifier=b"report-" + report,
+      exact=[b"path = /reports/" + report, b"method = " + verb],
+    )
     true
   } catch {
     _ => false
@@ -20,12 +22,10 @@ fn main {
     identifier=b"report-7",
   )
   let link = root.restrict(b"path = /reports/7").restrict(b"method = GET")
-  println(if allowed(link, b"GET") { "GET allowed" } else { "GET denied" })
-  println(
-    if allowed(link, b"DELETE") {
-      "DELETE allowed"
-    } else {
-      "DELETE denied"
-    },
-  )
+  guard allowed(link, b"7", b"GET") else { abort("read failed") }
+  println("GET allowed")
+  guard !allowed(link, b"7", b"DELETE") else { abort("write allowed") }
+  println("DELETE denied")
+  guard !allowed(link, b"8", b"GET") else { abort("wrong report allowed") }
+  println("other report denied")
 }

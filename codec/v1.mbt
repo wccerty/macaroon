@@ -16,6 +16,8 @@ fn packet(
 }
 
 ///|
+/// Encode packets as unpadded Base64url. Each packet including its framing
+/// must fit in 65535 bytes. BadLength gives the failing packet's offset.
 /// Use libmacaroons=true for C readers that require a leading location packet.
 /// This maps a missing root or discharge location to an explicit empty hint.
 pub fn encode_v1(
@@ -57,6 +59,9 @@ fn Reader::packet(self : Reader) -> (Bytes, Bytes) raise WireError {
 }
 
 ///|
+/// Decode one v1 envelope. Accept standard or URL-safe Base64 with optional
+/// padding. No whitespace, duplicate packets within a slot, or trailing bytes.
+/// The returned token still requires verification.
 pub fn decode_v1(s : String) -> @token.Macaroon raise WireError {
   let r : Reader = { data: unbase(s), pos: 0, tag_at: 0, }
   let mut pair = r.packet()

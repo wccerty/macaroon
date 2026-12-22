@@ -1,4 +1,50 @@
 ///|
+test "all writers reject malformed signatures on public structs" {
+  let m = @token.issue(key=b"k", identifier=b"i")
+  for n in [0, 31, 33] {
+    let invalid : @token.Macaroon = { ..m, signature: Bytes::make(n, 0), }
+    for format in [@codec.V1, V2, V2Json] {
+      assert_true(
+        try {
+          ignore(@codec.encode(invalid, format))
+          false
+        } catch {
+          BadSignatureLength => true
+          _ => false
+        },
+      )
+    }
+  }
+}
+
+///|
+test "absent and empty VIDs remain distinct across all wire formats" {
+  let base = @token.issue(key=b"k", identifier=b"i")
+  let first = base.restrict(b"read")
+  let c : @token.Caveat = { ..first.caveats[0], vid: Some(b""), }
+  let third : @token.Macaroon = {
+    ..base,
+    caveats: [c],
+    signature: c.update(base.signature),
+  }
+  for format in [@codec.V1, V2, V2Json] {
+    let a = @codec.decode(@codec.encode(first, format))
+    let b = @codec.decode(@codec.encode(third, format))
+    assert_true(a == first && b == third)
+    @verifier.verify(a, key=b"k", exact=[b"read"])
+    assert_true(
+      try {
+        @verifier.verify(b, key=b"k", exact=[b"read"])
+        false
+      } catch {
+        InvalidBox(0) => true
+        _ => false
+      },
+    )
+  }
+}
+
+///|
 test "mixed-format input recognizes native wire bytes and enforces the byte budget" {
   let m = @token.issue(key=b"k", identifier=b"\xff\x00").restrict(b"\n")
   let v1 = @utf8.encode(@codec.encode_v1(m))

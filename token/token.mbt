@@ -18,6 +18,7 @@ pub(all) struct Macaroon {
 }
 
 ///|
+/// Issue a token with no caveats using a raw secret and an opaque identifier.
 /// Use the same constructor for a discharge, with the third party's raw key and CID.
 pub fn issue(key~ : Bytes, identifier~ : Bytes, location? : Bytes) -> Macaroon {
   {
@@ -29,6 +30,8 @@ pub fn issue(key~ : Bytes, identifier~ : Bytes, location? : Bytes) -> Macaroon {
 }
 
 ///|
+/// Compute the next signature from the previous one. This does not validate
+/// the VID or the authorization condition.
 pub fn Caveat::update(self : Caveat, prior : Bytes) -> Bytes {
   match self.vid {
     None => @crypto.hmac(prior, self.identifier)
@@ -46,11 +49,24 @@ fn append(m : Macaroon, c : Caveat) -> Macaroon {
 }
 
 ///|
+/// Return a new token with one more required first-party condition.
+/// The verifier compares the exact bytes or passes them to a predicate.
+///
+/// ```moonbit check
+/// test {
+///   let root = @token.issue(key=b"demo", identifier=b"reports")
+///   let link = root.restrict(b"method = GET")
+///   assert_eq(root.caveats.length(), 0)
+///   assert_eq(link.caveats.length(), 1)
+/// }
+/// ```
 pub fn Macaroon::restrict(self : Macaroon, condition : Bytes) -> Macaroon {
   append(self, { identifier: condition, location: None, vid: None, })
 }
 
 ///|
+/// Issuing a third-party caveat needs host entropy or a caller-provided
+/// 24-byte nonce, and a 32-byte signature on the current token.
 #derive(Eq)
 pub suberror SealError {
   EntropyUnavailable
@@ -59,7 +75,9 @@ pub suberror SealError {
 }
 
 ///|
+/// Append a third-party caveat using a raw shared secret and a challenge ID.
 /// Use host entropy by default. An explicit nonce must be 24 fresh CSPRNG bytes.
+/// Never reuse a nonce under the same pre-caveat signature.
 pub fn Macaroon::third_party(
   self : Macaroon,
   key~ : Bytes,
@@ -92,6 +110,8 @@ pub fn Macaroon::prepare_for_request(
 }
 
 ///|
+/// Bind a discharge signature to the final root signature (both 32 bytes).
+/// Prefer prepare_for_request to bind a complete token exactly once.
 pub fn bind(root : Bytes, discharge : Bytes) -> Bytes {
   @crypto.hash2(Bytes::make(32, 0), root, discharge)
 }

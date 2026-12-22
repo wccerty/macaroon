@@ -6,6 +6,8 @@ fn field(out : @buffer.Buffer, tag : Byte, data : Bytes) -> Unit {
 }
 
 ///|
+/// Encode raw v2 bytes with shortest-form varints and a 32-byte signature.
+/// No Base64 transport wrapper is added.
 pub fn encode_v2(m : @token.Macaroon) -> Bytes raise WireError {
   let out = @buffer.Buffer()
   out.write_byte(2)
@@ -78,6 +80,8 @@ fn Reader::header(
 }
 
 ///|
+/// Decode one complete raw v2 record. Reject unknown or misplaced fields,
+/// overflowing lengths and trailing data. This does not verify the signature.
 pub fn decode_v2(data : Bytes) -> @token.Macaroon raise WireError {
   guard data.get(0) is Some(2) else { raise BadTag(0) }
   let r : Reader = { data, pos: 1, tag_at: 0, }

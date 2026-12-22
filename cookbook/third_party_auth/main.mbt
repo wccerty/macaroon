@@ -27,32 +27,37 @@ fn authorize() -> Unit raise {
       m.caveats.all(c => c.location is None)
     }
   }
-  let exact = [b"session = 42"]
-  let denied = try {
-    @verifier.verify(
-      root,
-      key~,
-      expected_identifier=b"vault-7",
-      check_locations~,
-      exact~,
-      discharges=[proof],
-    )
-    false
-  } catch {
-    BadBinding => true
-    e => raise e
+  // The current session comes from the vault, independently of the proof.
+  fn check(d : @token.Macaroon, session : Bytes) -> @verifier.Denied? {
+    try {
+      @verifier.verify(
+        root,
+        key~,
+        expected_identifier=b"vault-7",
+        check_locations~,
+        exact=[b"session = " + session],
+        discharges=[d],
+      )
+      None
+    } catch {
+      e => Some(e)
+    }
   }
-  guard denied else { fail("unbound discharge accepted") }
+  guard check(proof, b"42") is Some(BadBinding) else {
+    fail("expected binding error")
+  }
   println("unbound denied")
+  let other = @token.issue(location=b"vault", key~, identifier=b"vault-8")
+  guard check(other.prepare_for_request(proof), b"42") is Some(BadBinding) else {
+    fail("expected wrong-root rejection")
+  }
+  println("wrong root denied")
   let prepared = root.prepare_for_request(proof)
-  @verifier.verify(
-    root,
-    key~,
-    expected_identifier=b"vault-7",
-    check_locations~,
-    exact~,
-    discharges=[prepared],
-  )
+  guard check(prepared, b"43") is Some(Unsatisfied(0)) else {
+    fail("expected session mismatch")
+  }
+  println("other session denied")
+  guard check(prepared, b"42") is None else { fail("expected access") }
   println("bound allowed")
 }
 

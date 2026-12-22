@@ -17,13 +17,32 @@ jobs:
           echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
       - run: moon version --all
       - run: moon fmt --check
-      - run: moon check --deny-warn
+      - run: moon check --target all --deny-warn
+      - run: moon info --target all
+      - run: moon doc
       - run: moon build
       - run: moon test --target all
       - run: moon test --target all --release
       - name: Check recipe output
         shell: bash
         run: |
-          test "$(moon run cookbook/readonly_attenuation)" = $'GET allowed\nDELETE denied'
-          test "$(moon run cookbook/third_party_auth)" = $'unbound denied\nbound allowed'
-          test "$(moon run cookbook/format_migration)" = 'v1 -> v2 -> JSON verified'
+          check_recipe() {
+            local actual
+            actual=$(moon run "cookbook/$1") || return 1
+            diff -u <(printf '%s\n' "$2") <(printf '%s\n' "$actual")
+          }
+          check_recipe readonly_attenuation $'GET allowed\nDELETE denied\nother report denied'
+          check_recipe third_party_auth $'unbound denied\nwrong root denied\nother session denied\nbound allowed'
+          check_recipe format_migration $'v1 -> v2 -> JSON verified\ntampered record denied'
+      - name: Test packaged sources without publishing
+        shell: bash
+        run: |
+          dest=$(mktemp -d)
+          moon package --list --target-dir "$dest/build"
+          unzip -q "$dest"/build/publish/*.zip -d "$dest/src"
+          cd "$dest/src"
+          for file in moon.mod LICENSE README.md THIRD_PARTY.md docs/api.md docs/wire-formats.md; do
+            test -s "$file"
+          done
+          moon check --deny-warn
+          moon test

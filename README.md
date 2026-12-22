@@ -1,8 +1,45 @@
-# Macaroon · 安全令牌实战食谱
+# Macaroon · 纯 MoonBit 可委托授权令牌库
 
 [![MoonBit](https://github.com/wccerty/macaroon/actions/workflows/ci.yml/badge.svg)](https://github.com/wccerty/macaroon/actions/workflows/ci.yml)
 
-## 1 分钟签发与校验
+用 Macaroons 签发可逐步缩小权限的凭证，验证第三方授权，并在 v1、v2 二进制和 v2 JSON 间迁移。运行时只依赖 MoonBit 核心库。
+
+[API 与错误处理](docs/api.md) · [线格式对照](docs/wire-formats.md) · [依赖与参考来源](THIRD_PARTY.md) · [Mooncakes](https://mooncakes.io/docs/wccerty/macaroon)
+
+## 安装与接入
+
+安装 [MoonBit 工具链](https://www.moonbitlang.com/download/)，在自己的模块根目录添加依赖。下方接入示例也兼容 `0.1.0`。从 `0.2.0` 起，`encode_v1` 支持可选参数 `libmacaroons=true`。
+
+```sh
+moon add wccerty/macaroon@0.2.0
+```
+
+在目标包的 `moon.pkg` 中添加以下测试导入。业务代码使用时去掉 `for "test"`，需要序列化时再加入 `"wccerty/macaroon/codec"`。
+
+```moonbit
+import {
+  "wccerty/macaroon/token",
+  "wccerty/macaroon/verifier",
+} for "test"
+```
+
+将以下内容放入同包的 `report_test.mbt`，运行 `moon test`。示例密钥仅供测试。
+
+```moonbit
+///|
+test "read report 7" {
+  let key = b"demo only"
+  let root = @token.issue(key~, identifier=b"report-7", location=b"reports")
+  let link = root.restrict(b"path = /reports/7").restrict(b"method = GET")
+  @verifier.verify(link, key~, expected_identifier=b"report-7", exact=[
+    b"path = /reports/7", b"method = GET",
+  ])
+}
+```
+
+签发端保留根密钥。持有者用 `restrict` 追加条件，原令牌保持不变。服务端从真实请求构造 `exact`，从授权记录取得 `expected_identifier`。多张令牌共用一个密钥时，该参数可阻止跨资源使用。省略时由应用自行核对授权范围。
+
+## 在源码仓库运行示例
 
 把一张能操作报表的凭证交给同事前，先把权限缩到「只能读取第 7 号报表」。在仓库根目录运行第一个配方。
 
@@ -13,25 +50,16 @@ moon run cookbook/readonly_attenuation
 ```text
 GET allowed
 DELETE denied
+other report denied
 ```
-
-签发端保留根密钥。持有令牌的人可以调用 `restrict` 增加条件，原令牌保持不变。服务端根据当前请求构造可信事实，逐条检查限制。
-
-```moonbit
-let root = @token.issue(key=b"demo only", identifier=b"report-7", location=b"reports")
-let link = root.restrict(b"path = /reports/7").restrict(b"method = GET")
-@verifier.verify(link, key=b"demo only", expected_identifier=b"report-7", exact=[b"path = /reports/7", b"method = GET"])
-```
-
-在自己的 MoonBit 模块中使用时，依赖名为 `wccerty/macaroon`，在 `moon.pkg` 中按需导入 `"wccerty/macaroon/token"`、`"wccerty/macaroon/verifier"` 和 `"wccerty/macaroon/codec"`。这里的 `expected_identifier` 来自服务端对目标报表的授权记录。同一密钥可以签发多张令牌，传入该参数可拒绝标识符不匹配的令牌。省略时由应用自行核对授权范围。上面的短密钥仅用于演示。完整错误处理见下方源码。
 
 ## 实战配方
 
 | 场景与源码 | 在仓库根目录运行 | 预期输出，按行排列 |
 | --- | --- | --- |
-| [只分享一份报表](cookbook/readonly_attenuation/main.mbt) · 追加路径和方法条件 | `moon run cookbook/readonly_attenuation` | `GET allowed`<br>`DELETE denied` |
-| [保险库要求二次认证](cookbook/third_party_auth/main.mbt) · 会话凭证与根签名绑定 | `moon run cookbook/third_party_auth` | `unbound denied`<br>`bound allowed` |
-| [迁移历史凭证](cookbook/format_migration/main.mbt) · 保留非 UTF-8 标识符 | `moon run cookbook/format_migration` | `v1 -> v2 -> JSON verified` |
+| [只分享一份报表](cookbook/readonly_attenuation/main.mbt) · 追加路径和方法条件 | `moon run cookbook/readonly_attenuation` | `GET allowed`<br>`DELETE denied`<br>`other report denied` |
+| [保险库要求二次认证](cookbook/third_party_auth/main.mbt) · 会话凭证与根签名绑定 | `moon run cookbook/third_party_auth` | `unbound denied`<br>`wrong root denied`<br>`other session denied`<br>`bound allowed` |
+| [迁移历史凭证](cookbook/format_migration/main.mbt) · 保留非 UTF-8 标识符 | `moon run cookbook/format_migration` | `v1 -> v2 -> JSON verified`<br>`tampered record denied` |
 
 第二个配方里，签发方与认证方约定一次性挑战标识和独立密钥。认证方完成检查后使用 `issue` 签发 discharge。客户端用最终根令牌调用 `prepare_for_request`，将结果放到 `verify` 的 `discharges` 数组。嵌套凭证也分别绑定到同一个最终根签名。
 
@@ -78,16 +106,24 @@ git clone https://github.com/wccerty/macaroon.git
 cd macaroon
 moon version --all
 moon fmt --check
-moon check --deny-warn
+moon check --target all --deny-warn
+moon info --target all
+moon doc
+moon build
+moon test
 moon test --target all
 moon test --target all --release
-moon build
+moon coverage analyze -- -f full_summary
 moon test codec/reference_test.mbt -v
 moon test verifier -v
 ```
 
-从 [crypto](crypto/) 的 HMAC 和 secretbox 到 [token](token/) 的不可变令牌，再到 [codec](codec/) 和 [verifier](verifier/)，运行时仅依赖 MoonBit 核心库。测试直接内置参考数据，无需联网或安装上游库。CI 在调试和优化构建中分别运行四个后端。加密测试用一组独立生成的 libsodium 参考摘要核对 512 次连续封装，每次将封装结果纳入下一轮输入。
+从 [crypto](crypto/) 的 HMAC 和 secretbox 到 [token](token/) 的不可变令牌，再到 [codec](codec/) 和 [verifier](verifier/)，测试直接内置参考数据，无需联网或安装上游库。CI 运行四个后端的调试和优化测试，核对示例输出，再解压 `moon package --list` 生成的归档独立复测。加密测试用一组独立生成的 libsodium 参考摘要核对 512 次连续封装，每次将封装结果纳入下一轮输入。
 
 跨语言测试使用 [pymacaroons 0.13.0](https://pypi.org/project/pymacaroons/0.13.0/) 生成的[固定向量](codec/pymacaroons_test.mbt)，覆盖三种格式下的第一方与第三方条件、空条件、未绑定、正确绑定和错绑凭证。运行 `moon test codec/pymacaroons_test.mbt` 即可复现，无需安装 Python。
 
+## 开源与来源
+
 本项目按 [Apache-2.0](LICENSE) 发布，为纯 MoonBit 独立实现，未复制任何上游实现代码。协议和测试参考 [libmacaroons](https://github.com/rescrv/libmacaroons/tree/ca0211d8633c270b73e803cf7c2269f3b81cf530)（BSD-3-Clause）的格式文档、README 示例、`test/issue_48` 和 `test/unit`。在 [reference_test.mbt](codec/reference_test.mbt) 中可按原文件名核对 16 条验证向量（6 授权、10 拒绝）和 3 组序列化数据。参考数据的版权与许可见[线格式文档](docs/wire-formats.md#参考数据许可)。
+
+开发使用 Codex 辅助实现、兼容性排查、测试和文档。维护者需复核生成内容，尤其是授权策略、跨语言向量和密码实现。

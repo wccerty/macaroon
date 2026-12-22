@@ -160,6 +160,8 @@ fn tag(block : Bytes, cipher : Bytes) -> Bytes {
 
 ///|
 /// XSalsa20-Poly1305. The caller supplies a fresh 24-byte random nonce.
+/// Both keys must be 32 bytes. Return a 72-byte VID (nonce, tag, ciphertext)
+/// or None for an invalid input length.
 pub fn seal(key : Bytes, nonce : Bytes, derived : Bytes) -> Bytes? {
   guard key.length() == 32 && nonce.length() == 24 && derived.length() == 32 else {
     return None
@@ -170,6 +172,8 @@ pub fn seal(key : Bytes, nonce : Bytes, derived : Bytes) -> Bytes? {
 }
 
 ///|
+/// Authenticate a 72-byte VID using the 32-byte pre-caveat signature.
+/// Return the derived key, or None for invalid lengths or failed authentication.
 pub fn unseal(key : Bytes, vid : Bytes) -> Bytes? {
   guard key.length() == 32 && vid.length() == 72 else { return None }
   let block = stream(key, vid[:24].to_owned())
