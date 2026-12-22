@@ -120,3 +120,68 @@ test "pymacaroons 0.13.0 root without caveats omits v and c" {
     @verifier.verify(m, key=b"root-secret", expected_identifier=b"no-caveats")
   }
 }
+
+///|
+/// Nested tokens issued by pymacaroons 0.13.0. libmacaroons ca0211d8 verified
+/// the three outcomes and reserialized v1 and v2. JSON comes from pymacaroons.
+test "vault MFA and device proofs across 27 format triples bind to the final root" {
+  let roots = python_triplet(
+    "MDAxM2xvY2F0aW9uIHZhdWx0CjAwMTdpZGVudGlmaWVyIHZhdWx0LTcKMDAwZGNpZCByZWFkCjAwMGFjaWQgQQowMDUxdmlkIGDY8YPPz5v4HCDW2zDP4TPEJdBtIP9kri_oPuyAQwlzrcgPwGwQtXfsaAuvWzuDq8k7rp-wNUxgFtXbU4Rc6_L3fqKxGUd05AowMDBiY2wgbWZhCjAwMmZzaWduYXR1cmUgUQ0A6v2cHwh7zalhxqkB7zSrI7rN7MPXp1S0r2rkUGQK",
+    "AgEFdmF1bHQCB3ZhdWx0LTcAAgRyZWFkAAEDbWZhAgFBBEhg2PGDz8-b-Bwg1tswz-EzxCXQbSD_ZK4v6D7sgEMJc63ID8BsELV37GgLr1s7g6vJO66fsDVMYBbV21OEXOvy936isRlHdOQAAAYgUQ0A6v2cHwh7zalhxqkB7zSrI7rN7MPXp1S0r2rkUGQ",
+    "{\"i\": \"vault-7\", \"s64\": \"UQ0A6v2cHwh7zalhxqkB7zSrI7rN7MPXp1S0r2rkUGQ\", \"l\": \"vault\", \"c\": [{\"i\": \"read\"}, {\"i\": \"A\", \"v64\": \"YNjxg8_Pm_gcINbbMM_hM8Ql0G0g_2SuL-g-7IBDCXOtyA_AbBC1d-xoC69bO4OryTuun7A1TGAW1dtThFzr8vd-orEZR3Tk\", \"l\": \"mfa\"}]}",
+  )
+  let mfa = python_triplet(
+    "MDAxMWxvY2F0aW9uIG1mYQowMDExaWRlbnRpZmllciBBCjAwMGFjaWQgQgowMDUxdmlkIKKWZ6YHfF7dfD44SFbcyeFaK3u5sLM4lp-5oIBHp8hC5zLJFC-_bDDLRFjLH-qYid9JZZA_Z6Lc2X96uaYLYjMP92nL1HuNdgowMDBlY2wgZGV2aWNlCjAwMmZzaWduYXR1cmUgr4Tak4NeTQExWShlcWgkSEbqFPdLi9SQCPlotGohiisK",
+    "AgEDbWZhAgFBAAEGZGV2aWNlAgFCBEiilmemB3xe3Xw-OEhW3MnhWit7ubCzOJafuaCAR6fIQucyyRQvv2wwy0RYyx_qmInfSWWQP2ei3Nl_ermmC2IzD_dpy9R7jXYAAAYgr4Tak4NeTQExWShlcWgkSEbqFPdLi9SQCPlotGohiis",
+    "{\"i\": \"A\", \"s64\": \"r4Tak4NeTQExWShlcWgkSEbqFPdLi9SQCPlotGohiis\", \"l\": \"mfa\", \"c\": [{\"i\": \"B\", \"v64\": \"opZnpgd8Xt18PjhIVtzJ4Vore7mwsziWn7mggEenyELnMskUL79sMMtEWMsf6piJ30llkD9notzZf3q5pgtiMw_3acvUe412\", \"l\": \"device\"}]}",
+  )
+  let device = python_triplet(
+    "MDAxNGxvY2F0aW9uIGRldmljZQowMDExaWRlbnRpZmllciBCCjAwMTVjaWQgc2Vzc2lvbiA9IDQyCjAwMmZzaWduYXR1cmUgebuyuz13dpAQaPC9D8HEZ6Q2SSR3SXUf1Re5a6LHhEIK",
+    "AgEGZGV2aWNlAgFCAAIMc2Vzc2lvbiA9IDQyAAAGIHm7srs9d3aQEGjwvQ_BxGekNkkkd0l1H9UXuWuix4RC",
+    "{\"i\": \"B\", \"s64\": \"ebuyuz13dpAQaPC9D8HEZ6Q2SSR3SXUf1Re5a6LHhEI\", \"l\": \"device\", \"c\": [{\"i\": \"session = 42\"}]}",
+  )
+  let unbound = python_triplet(
+    "MDAxNGxvY2F0aW9uIGRldmljZQowMDExaWRlbnRpZmllciBCCjAwMTVjaWQgc2Vzc2lvbiA9IDQyCjAwMmZzaWduYXR1cmUgPY7l6VoilKyGm7FMbHvNt8a28rMgwiSxbeUDJEBF_3EK",
+    "AgEGZGV2aWNlAgFCAAIMc2Vzc2lvbiA9IDQyAAAGID2O5elaIpSshpuxTGx7zbfGtvKzIMIksW3lAyRARf9x",
+    "{\"i\": \"B\", \"s64\": \"PY7l6VoilKyGm7FMbHvNt8a28rMgwiSxbeUDJEBF_3E\", \"l\": \"device\", \"c\": [{\"i\": \"session = 42\"}]}",
+  )
+  let intermediate = python_triplet(
+    "MDAxNGxvY2F0aW9uIGRldmljZQowMDExaWRlbnRpZmllciBCCjAwMTVjaWQgc2Vzc2lvbiA9IDQyCjAwMmZzaWduYXR1cmUguP_XQ7SnyytfKBxreO7fgvkLWPsXE7JQppM_RBVbxj8K",
+    "AgEGZGV2aWNlAgFCAAIMc2Vzc2lvbiA9IDQyAAAGILj_10O0p8srXygca3ju34L5C1j7FxOyUKaTP0QVW8Y_",
+    "{\"i\": \"B\", \"s64\": \"uP_XQ7SnyytfKBxreO7fgvkLWPsXE7JQppM_RBVbxj8\", \"l\": \"device\", \"c\": [{\"i\": \"session = 42\"}]}",
+  )
+  let key = b"root-secret"
+  let facts = [b"read", b"session = 42"]
+  for root in roots {
+    for first in mfa {
+      for last in device {
+        @verifier.verify(root, key~, exact=facts, discharges=[first, last])
+        @verifier.verify(root, key~, exact=facts, discharges=[last, first])
+        assert_true(
+          try {
+            @verifier.verify(root, key~, exact=[b"read", b"session = 43"], discharges=[
+              first, last,
+            ])
+            false
+          } catch {
+            Unsatisfied(0) => true
+            _ => false
+          },
+        )
+      }
+      for invalid in [..unbound, ..intermediate] {
+        assert_true(
+          try {
+            @verifier.verify(root, key~, exact=facts, discharges=[
+              first, invalid,
+            ])
+            false
+          } catch {
+            BadBinding => true
+            _ => false
+          },
+        )
+      }
+    }
+  }
+}
