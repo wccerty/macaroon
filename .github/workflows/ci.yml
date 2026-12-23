@@ -23,6 +23,14 @@ jobs:
       - run: moon build
       - run: moon test --target all
       - run: moon test --target all --release
+      - name: Run release benchmarks
+        run: moon bench policy --target wasm --release --no-parallelize
+      - name: Exchange fresh tokens with pymacaroons
+        shell: bash
+        run: |
+          python3 -m venv "$RUNNER_TEMP/interop"
+          "$RUNNER_TEMP/interop/bin/python" -m pip install --only-binary=:all: -r interop/requirements.txt
+          "$RUNNER_TEMP/interop/bin/python" interop/check.py
       - name: Check recipe output
         shell: bash
         run: |
@@ -34,6 +42,7 @@ jobs:
           check_recipe readonly_attenuation $'GET allowed\nDELETE denied\nother report denied'
           check_recipe third_party_auth $'unbound denied\nwrong root denied\nother session denied\nbound allowed'
           check_recipe format_migration $'v1 -> v2 -> JSON verified\ntampered record denied'
+          check_recipe timed_share $'before start denied\nat start allowed\nother service denied\nat expiry denied'
       - name: Test packaged sources without publishing
         shell: bash
         run: |
@@ -41,8 +50,13 @@ jobs:
           moon package --list --target-dir "$dest/build"
           unzip -q "$dest"/build/publish/*.zip -d "$dest/src"
           cd "$dest/src"
-          for file in moon.mod LICENSE README.md THIRD_PARTY.md docs/api.md docs/wire-formats.md; do
+          test ! -d interop
+          for file in moon.mod LICENSE README.md THIRD_PARTY.md docs/api.md docs/wire-formats.md docs/benchmarks.md policy/moon.pkg; do
             test -s "$file"
           done
           moon check --deny-warn
           moon test
+          cd "$dest"
+          python3 "$GITHUB_WORKSPACE/.github/scripts/check_examples.py"
+          moon check --deny-warn
+          moon test consumer

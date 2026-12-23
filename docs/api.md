@@ -10,12 +10,50 @@
 | --- | --- |
 | `@token.issue(key~, identifier~, location?)` | 以原始密钥和标识符签发无条件令牌。签发第三方凭证时传入该挑战的独立密钥和 CID。不要预先调用 `derive_key`。 |
 | `m.restrict(condition)` | 追加必须满足的第一方条件，返回新令牌。按原始字节比较，不自动解析时间、路径或 Unicode。 |
+| `m.restrict_all(conditions)` | 按输入顺序批量追加第一方条件，保留重复项与二进制值。接受 `ArrayView[Bytes]`，空输入返回原令牌。签名与逐条追加一致，仅复制一次已有条件。 |
 | `m.third_party(key~, identifier~, location?, nonce?)` | 追加第三方条件。调用方负责安全交付挑战和密钥。默认向宿主请求随机数。同一封装密钥下禁止重用 nonce。 |
 | `root.prepare_for_request(discharge)` | 用最终根签名绑定一份第三方凭证。每一层都绑定到同一个根。根令牌继续追加条件后，应从未绑定凭证重新绑定。 |
 
 `Macaroon` 包含 `identifier`、可选的 `location`、只读的 `caveats` 和 `signature`。每个 `Caveat` 包含 `identifier`、可选的 `location` 和 `vid`。只有 `vid=None` 才是第一方条件。即使是空 VID，也必须走第三方认证。公开结构允许调用方构造数据，字段值须经验证才能授权。
 
 `third_party` 抛出 `@token.SealError` 时，`EntropyUnavailable` 表示宿主无法提供随机数，`InvalidNonceLength` 或 `InvalidSignatureLength` 分别表示长度不等于 24 或 32 字节。熵源不可用时应停止签发，禁止回退到固定值。
+
+## 限时请求授权
+
+`0.4.0` 新增 `wccerty/macaroon/policy`，适合按服务、请求方法、路由和有效期限制的分享链接。将 `token`、`policy` 和 `codec` 三个包导入测试包后，可运行以下例子。
+
+```moonbit
+///|
+test "timed report" {
+  let key = b"demo only"
+  let target : @policy.Target = {
+    audience: b"reports",
+    verb: b"GET",
+    path: b"/reports/7",
+  }
+  let grant = @token.issue(key~, identifier=b"report-7")
+  let link = @policy.restrict(grant, target~, not_before=100L, expires_at=400L)
+  let wire = @codec.encode_v2_base64(link)
+  let received = @codec.decode_v2_base64(wire, max_chars=4096)
+  @policy.authorize(received, key~, target~, expected_identifier=b"report-7", now=100L)
+}
+```
+
+示例固定时钟便于复跑。实际服务必须从可信配置和路由结果重新构造目标，独立传入授权记录中的 `expected_identifier` 及服务端当前 Unix 秒数。签发端只交付已限制的令牌。持有者也能添加条件，不能仅凭某条条件出现就判断它由签发端添加。应用应使用独立密钥或可信授权记录隔离不同用途。
+
+| 参数 | 写入的第一方条件 | 检查规则 |
+| --- | --- | --- |
+| `target.audience` | `audience = reports` | 非空服务标识，限 ASCII 字母、数字和 `-._~`。区分大小写。 |
+| `target.verb` | `method = GET` | 一个或多个大写 ASCII 字母，逐字节匹配。 |
+| `target.path` | `path = /reports/7` | 接受 `/` 或以斜杠分隔的非空路径段。段字符同服务标识，排除 `.` 与 `..` 两种完整段。拒绝查询串、百分号转义和尾部空段。 |
+| `not_before` | `time >= 100` | 可选，包含起始时刻。 |
+| `expires_at` | `time < 400` | 必填，截止时刻已失效。 |
+
+这套条件语法是本库约定。时间值使用非负 `Int64` 十进制整秒，除单个 `0` 外无前导零，不接受符号、指数或小数。有效期须非空。路径使用服务端规范路由，不做 URL 解码或重写。需要按查询参数区分授权时，应另行核对。
+
+`authorize` 先调用原有验证器，接受 `discharges` 和 `check_locations`。所有条件都必须成立，未知条件默认拒绝。根令牌自身必须具有服务、方法、路径、过期时间四种第一方条件，不能由第三方 CID 或凭证补足。重复的时间条件取交集。另有自定义条件语法的应用可继续直接使用 `@verifier.verify`。
+
+`PolicyError` 的 `InvalidTarget` 和 `InvalidTime` 表示调用方传入的目标或时间无效。`IncompleteScope` 表示通过验签的根令牌缺少必要条件。`Rejected(reason)` 保留原 `Denied` 原因，包括过期或错误时间格式对应的 `Unsatisfied(i)`。生产环境应统一拒绝并避免向外暴露细节。见[限时分享示例](../cookbook/timed_share/main.mbt)。
 
 ## 根据实际请求验证
 
@@ -67,6 +105,8 @@ let (root, discharges) = @codec.decode_request(
 该接口接收已读入内存的字节数组。传输层仍需限制请求体大小。解码成功只表示格式有效，授权依赖后续验签与业务条件检查。完整流程见[保险库示例](../cookbook/third_party_auth/main.mbt)。
 
 ## 存储和传输
+
+需要将 v2 二进制令牌作为 ASCII 字符串传输时，使用 `@codec.encode_v2_base64(m)` 和 `@codec.decode_v2_base64(wire, max_chars=4096)`。限额按输入字符计，包括填充。超限返回 `InputTooLarge`。未传 `max_chars` 时不限制长度。调用方应预先限制传输大小，成功读取后仍需验签。
 
 `@codec.encode(m, V1 | V2 | V2Json)` 写出一条 `Bytes` 记录。读取时优先使用 `@codec.decode(data, max_bytes=4096)`，按应用调整单条记录上限。默认不限制大小。另需限制整个请求的大小和凭证数量，验证工作量上限不包含解析和建立索引的成本。
 

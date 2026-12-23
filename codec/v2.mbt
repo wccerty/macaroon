@@ -1,4 +1,24 @@
 ///|
+/// Wrap one raw v2 record in unpadded Base64url, as used by pymacaroons.
+pub fn encode_v2_base64(m : @token.Macaroon) -> String raise WireError {
+  b64(encode_v2(m))
+}
+
+///|
+/// Read a Base64 or Base64url transport envelope containing raw v2 bytes.
+/// The optional limit counts encoded ASCII characters including padding.
+/// This explicit entry point leaves v1 detection in decode unchanged.
+pub fn decode_v2_base64(
+  wire : String,
+  max_chars? : Int32,
+) -> @token.Macaroon raise WireError {
+  if max_chars is Some(limit) && wire.length() > limit {
+    raise InputTooLarge(wire.length(), limit)
+  }
+  decode_v2(unbase(wire))
+}
+
+///|
 fn field(out : @buffer.Buffer, tag : Byte, data : Bytes) -> Unit {
   out.write_byte(tag)
   out.write_leb128(data.length().reinterpret_as_uint())

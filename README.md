@@ -4,14 +4,24 @@
 
 用 Macaroons 签发可逐步缩小权限的凭证，验证第三方授权，并在 v1、v2 二进制和 v2 JSON 间迁移。运行时只依赖 MoonBit 核心库。
 
-[API 与错误处理](docs/api.md) · [线格式对照](docs/wire-formats.md) · [依赖与参考来源](THIRD_PARTY.md) · [Mooncakes](https://mooncakes.io/docs/wccerty/macaroon)
+[API 与错误处理](docs/api.md) · [线格式对照](docs/wire-formats.md) · [性能基准](docs/benchmarks.md) · [依赖与参考来源](THIRD_PARTY.md) · [Mooncakes](https://mooncakes.io/docs/wccerty/macaroon)
+
+## 0.4.0 新功能
+
+管理员把第 7 号报表分享给同事，链接从指定时间开始生效，五分钟后过期。服务端只允许报表服务上的 `GET /reports/7`。运行 [限时分享示例](cookbook/timed_share/main.mbt) 可看到生效前、开始时刻、服务不符和过期时刻的判定。
+
+```sh
+moon run cookbook/timed_share
+```
+
+新增的 [`policy` 包](docs/api.md#限时请求授权) 将服务、方法、路径和期限一起签入令牌。持有者还可以用 `restrict_all` 一次追加多条条件。与 pymacaroons 交换 v2 字符串时，使用 `encode_v2_base64` 和 `decode_v2_base64`。
 
 ## 安装与接入
 
 安装 [MoonBit 工具链](https://www.moonbitlang.com/download/)，在自己的模块根目录添加依赖。下方接入示例也兼容 `0.1.0`。从 `0.2.0` 起，`encode_v1` 支持可选参数 `libmacaroons=true`。
 
 ```sh
-moon add wccerty/macaroon@0.3.0
+moon add wccerty/macaroon@0.4.0
 ```
 
 从 `0.3.0` 起，可使用 [`decode_request`](docs/api.md#整组凭证解码) 在解析前限制整组凭证的数量和字节数。在源码仓库运行 `moon run cookbook/third_party_auth` 可查看完整示例。
@@ -62,6 +72,7 @@ other report denied
 | [只分享一份报表](cookbook/readonly_attenuation/main.mbt) · 追加路径和方法条件 | `moon run cookbook/readonly_attenuation` | `GET allowed`<br>`DELETE denied`<br>`other report denied` |
 | [保险库要求二次认证](cookbook/third_party_auth/main.mbt) · 会话凭证与根签名绑定 | `moon run cookbook/third_party_auth` | `unbound denied`<br>`wrong root denied`<br>`other session denied`<br>`bound allowed` |
 | [迁移历史凭证](cookbook/format_migration/main.mbt) · 保留非 UTF-8 标识符 | `moon run cookbook/format_migration` | `v1 -> v2 -> JSON verified`<br>`tampered record denied` |
+| [限时分享报表](cookbook/timed_share/main.mbt) · 核对服务与时间边界 | `moon run cookbook/timed_share` | `before start denied`<br>`at start allowed`<br>`other service denied`<br>`at expiry denied` |
 
 第二个配方里，签发方与认证方约定一次性挑战标识和独立密钥。认证方完成检查后使用 `issue` 签发 discharge。客户端用最终根令牌调用 `prepare_for_request`，将结果放到 `verify` 的 `discharges` 数组。嵌套凭证也分别绑定到同一个最终根签名。
 
@@ -73,6 +84,7 @@ other report denied
 | --- | --- | --- | --- |
 | v1 | `String` | `decode_v1` / `encode_v1` | 四位十六进制包长，外层无填充 Base64url |
 | v2 binary | `Bytes` | `decode_v2` / `encode_v2` | 版本字节、varint 字段和单字节分隔符 |
+| v2 binary 的文本封装 | `String` | `decode_v2_base64` / `encode_v2_base64` | 原始 v2 字节的无填充 Base64url，需要显式选择 |
 | v2 JSON | `String` | `decode_json` / `encode_json` | 默认可读标识符，二进制值用 Base64url。可选 `mode=Hex` 或 `mode=Base64` |
 
 混合格式的字节流可以用 `@codec.decode(data, max_bytes=4096)` 读取。这里的 4096 是示例应用为单条记录设置的字节上限。超限时在解码前返回 `InputTooLarge(actual, limit)`。用 `@codec.encode(m, V1)`、`@codec.encode(m, V2)` 或 `@codec.encode(m, V2Json)` 写出对应格式的字节。已知输入格式时可直接调用表中的专用函数。
@@ -121,11 +133,26 @@ moon coverage analyze -- -f full_summary
 moon test codec/request_test.mbt -v
 moon test codec/reference_test.mbt -v
 moon test verifier -v
+moon test policy -v
+moon bench policy --target wasm --release --no-parallelize
 ```
 
 从 [crypto](crypto/) 的 HMAC 和 secretbox 到 [token](token/) 的不可变令牌，再到 [codec](codec/) 和 [verifier](verifier/)，测试直接内置参考数据，无需联网或安装上游库。CI 运行四个后端的调试和优化测试，核对示例输出，再解压 `moon package --list` 生成的归档独立复测。加密测试用一组独立生成的 libsodium 参考摘要核对 512 次连续封装，每次将封装结果纳入下一轮输入。
 
 跨语言测试使用 [pymacaroons 0.13.0](https://pypi.org/project/pymacaroons/0.13.0/) 生成的[固定向量](codec/pymacaroons_test.mbt)，覆盖三种格式下的第一方与第三方条件、空条件、未绑定、正确绑定和错绑凭证。运行 `moon test codec/pymacaroons_test.mbt` 即可复现，无需安装 Python。
+
+### 双向互操作测试
+
+在源码仓库中用 Python 3.11 和独立虚拟环境运行以下命令。首次安装依赖需要联网。Python 辅助程序只在源码仓库中使用，Mooncakes 包和普通 `moon test` 均无需 Python。
+
+```sh
+python -m venv _build/interop-env
+# Linux / macOS
+_build/interop-env/bin/python -m pip install --only-binary=:all: -r interop/requirements.txt
+_build/interop-env/bin/python interop/check.py
+```
+
+Windows PowerShell 将命令中的 `_build/interop-env/bin/python` 换成 `./_build/interop-env/Scripts/python.exe`。脚本从仓库调用 `moon run interop`，仅使用演示密钥和临时凭证，不要在命令行传入真实令牌。两端分别签发、交换并验证 v1、v2 Base64url、v2 JSON 凭证。每种格式都会验证正确绑定、未绑定、错绑及过期四种结果，详见[线格式对照](docs/wire-formats.md#双向互操作范围)。
 
 ## 开源与来源
 

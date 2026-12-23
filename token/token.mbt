@@ -65,6 +65,38 @@ pub fn Macaroon::restrict(self : Macaroon, condition : Bytes) -> Macaroon {
 }
 
 ///|
+/// Append a batch of first-party conditions in order, retaining duplicates.
+/// The signature matches successive restrict calls. Copy the existing caveat
+/// list once, and return the original token unchanged for an empty batch.
+pub fn Macaroon::restrict_all(
+  self : Macaroon,
+  conditions : ArrayView[Bytes],
+) -> Macaroon {
+  if conditions.is_empty() {
+    return self
+  }
+  let start = self.caveats.length()
+  let mut signature = self.signature
+  let caveats : ReadOnlyArray[Caveat] = ReadOnlyArray::makei(
+    start + conditions.length(),
+    i => {
+      if i < start {
+        self.caveats[i]
+      } else {
+        let c : Caveat = {
+          identifier: conditions[i - start],
+          location: None,
+          vid: None,
+        }
+        signature = c.update(signature)
+        c
+      }
+    },
+  )
+  { ..self, caveats, signature, }
+}
+
+///|
 /// Issuing a third-party caveat needs host entropy or a caller-provided
 /// 24-byte nonce, and a 32-byte signature on the current token.
 #derive(Eq)

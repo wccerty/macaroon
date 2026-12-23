@@ -1,0 +1,10 @@
+import {
+  "moonbitlang/core/encoding/utf8",
+  "wccerty/macaroon/token",
+  "wccerty/macaroon/verifier",
+}
+
+import {
+  "wccerty/macaroon/codec",
+  "moonbitlang/core/bench",
+} for "test"
