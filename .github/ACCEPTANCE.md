@@ -6,36 +6,50 @@
 
 本报告记录工程自查结果，赛事验收由主办方判定。历史版本见 [0.3.0 验收记录](https://github.com/wccerty/macaroon/blob/ce23706eb5dbc453463c2e8269cc7bd427908548/.github/ACCEPTANCE.md)。
 
-## 1. 核查口径和版本
+## 1. 适用章程和复核结论
 
-- [OSC2026 主赛官网](https://moonbitlang.github.io/OSC2026/)及其[公开验收条款源码](https://github.com/moonbitlang/OSC2026/blob/main/main/main.mbt#L1031-L1056)列出语言、公开仓库、README、示例、CI、测试、Mooncakes 与开源要求。[仓库检查说明](https://github.com/moonbitlang/OSC2026/blob/main/main/main.mbt#L1756-L1769)也涉及提交记录。
-- [主赛飞书章程](https://bxup9uklfcb.feishu.cn/wiki/Cv5owfd9xiT9Z5k6d8scJlV0n1a)和[十二月赛飞书章程](https://bxup9uklfcb.feishu.cn/wiki/Dx4Bwd6D1i3GfHkajQCcF7SznEd)正文未能直接读取。下表按[主赛章程公开转录的阶段三](https://github.com/Milky2018/osc2026-guide/blob/main/references/2026%20MoonBit%20国产基础软件开源大赛章程.md)九项顺序组织。双平台要求来自转录，须以赛事方原文确认。
-- 工作区申报材料标明**十二月黑客松**，对应[十二月赛官网](https://moonbitlang.github.io/Hackathon2026/)的六项标准，另列于第 3 节。两场活动的资格、期限和提交渠道分别确认。本次只核查工程和可查的交付记录。
+申报材料标明 **2026 年 MoonBit 黑客松十二月赛 · 新生态项目建设**。本次直接核对[官方章程第 5.1 节阶段三](https://bxup9uklfcb.feishu.cn/wiki/Dx4Bwd6D1i3GfHkajQCcF7SznEd#doxcnhJF38hpDWBd4wNdweX6J5b)的九项要求，以及[第七章](https://bxup9uklfcb.feishu.cn/wiki/Dx4Bwd6D1i3GfHkajQCcF7SznEd#doxcns76oTzE8vI3q5F8Gohxgme)和[第九章](https://bxup9uklfcb.feishu.cn/wiki/Dx4Bwd6D1i3GfHkajQCcF7SznEd#doxcncBJhwEV1HN5MBv2Jy0a1We)。以 12 月 10 日修订的正文为准。[十二月赛官网](https://moonbitlang.github.io/Hackathon2026/)的六项概述另列在第 3 节。
 
-## 2. OSC2026 逐项核对
+**工程复核结论**　按 Macaroons 授权库的申报范围，九项均有对应的可检查材料。第 1 至 8 项的工程检查通过，第 9 项核实了许可文本、来源声明和随包文件，作者对独立实现和来源授权的确认仍需保留。报名、初审、问卷提交及赛事方最终判定无法由仓库证明。
+
+十二月章程第 2 项要求 GitHub 仓库公开且有清晰历史。[七月 OSC2026 主赛章程](https://bxup9uklfcb.feishu.cn/wiki/Cv5owfd9xiT9Z5k6d8scJlV0n1a#Qi7IdiElPoGn7KxXHG2cGscJnxh)的同一项另要求 GitLink。后者不列入十二月赛的缺项。如赛事组另行发布本期补充通知，以当期通知为准。
+
+## 2. 十二月赛阶段三九项核对
 
 | # | 项目 | 结果与证据 |
 | --- | --- | --- |
 | 1 | 主要实现语言 | 五个库包、四个应用示例、单元测试与性能基准使用 MoonBit。Python 仅用于开发期跨语言和文档测试。 |
-| 2 | 公开仓库与提交历史 | [GitHub 仓库](https://github.com/wccerty/macaroon)有[历史提交](https://github.com/wccerty/macaroon/commits/ce23706eb5dbc453463c2e8269cc7bd427908548)。[本轮改动](https://github.com/wccerty/macaroon/compare/ce23706...704c6e3)已推送至 `main`。GitLink 镜像未核实。 |
+| 2 | 公开仓库与提交历史 | [GitHub 仓库](https://github.com/wccerty/macaroon) 已核实为公开。截至[报告提交 68deed2](https://github.com/wccerty/macaroon/commits/68deed2cb2e9bda4f7f53c6edd2d0a8ffc166a20) 共 35 个提交，分布在 12 月 19、22、23 日，逐次比对文件树未发现空提交。 |
 | 3 | 工程结构与核心能力 | [crypto](../crypto/) 提供底层运算，[token](../token/) 构造不可变令牌，[codec](../codec/) 处理线格式，[verifier](../verifier/) 验证根令牌和凭证，[policy](../policy/) 约束目标与时间。新增接口与核心工作量见第 4 节。 |
 | 4 | README 可复现 | [安装说明](../README.md#安装与接入)已更新至 0.4.0。使用解包源码创建[独立消费模块](scripts/check_examples.py)，直接提取 README 和 [API 指南](../docs/api.md#限时请求授权)中的代码运行，2/2 通过。 |
-| 5 | 持续集成 | [工作流](workflows/ci.yml)增加 Wasm 基准、Python 双向验证、限时示例输出和打包后文档测试。[Ubuntu 任务](https://github.com/wccerty/macaroon/actions/runs/51359697936/job/158676421864) 共 17 个步骤，全部成功。 |
+| 5 | 持续集成 | [工作流](workflows/ci.yml)增加 Wasm 基准、Python 双向验证、限时示例输出和打包后文档测试。[Ubuntu 任务](https://github.com/wccerty/macaroon/actions/runs/51359697936/job/158676421864) 共 17 个步骤，全部成功。[报告提交的 CI #11](https://github.com/wccerty/macaroon/actions/runs/51360370967) 同样全部通过。 |
 | 6 | 可运行示例 | [只读报表](../cookbook/readonly_attenuation/main.mbt)、[二次认证](../cookbook/third_party_auth/main.mbt)、[格式迁移](../cookbook/format_migration/main.mbt)、[限时分享](../cookbook/timed_share/main.mbt)共 13 行输出逐行核对通过。 |
 | 7 | 核心路径测试 | 21 个普通测试文件和源码内可执行文档示例，每组共 106 项。覆盖点、边界和互操作范围见第 5 节。 |
 | 8 | Mooncakes 发布 | 按[模块规范](https://docs.moonbitlang.com/en/latest/toolchain/moon/module.html)核对 [moon.mod](../moon.mod) 中的包名、语义版本、仓库、描述、README 和许可证。0.4.0 已发布并通过注册表下载复验。 |
-| 9 | 开源许可与第三方来源 | [LICENSE](../LICENSE) 与模块声明均为 [Apache-2.0](https://opensource.org/license/apache-2.0)。[第三方声明](../THIRD_PARTY.md)列出依赖、参考数据、工具及 Python 测试环境，附 [BSD 声明](../docs/wire-formats.md#参考数据许可)。贡献来源和再分发授权仍需维护者确认。 |
+| 9 | 开源许可与第三方来源 | [LICENSE](../LICENSE) 与模块声明均为 [Apache-2.0](https://opensource.org/license/apache-2-0)。[第三方声明](../THIRD_PARTY.md)列出依赖、参考数据、工具及 Python 测试环境，附 [BSD 声明](../docs/wire-formats.md#参考数据许可)。随包保留的参考数据声明与 [libmacaroons 上游许可](https://github.com/rescrv/libmacaroons/blob/ca0211d8633c270b73e803cf7c2269f3b81cf530/LICENSE) 忽略空白后相符。生成数据来源及授权仍由作者负责。 |
 
-## 3. 十二月赛补充核对
+## 3. 官网六项概述与补充证据
 
 | 官网项目 | 可检查的材料 |
 | --- | --- |
 | MoonBit 为主 | 所有发布包的实现与示例均使用 MoonBit。 |
 | 仓库公开 | [0.4.0 发布源码](https://github.com/wccerty/macaroon/tree/704c6e39c46c4b7f61b53216962314608eb31358)与提交历史已公开。 |
-| 能够运行 | 四个示例、解包复测及两个独立接入测试通过。 |
+| 能够运行 | 四个示例、解包复测、CI 两个文档示例和注册表安装后的四个接入测试通过。 |
 | 工作有效 | [申报时的提交](https://github.com/wccerty/macaroon/commit/608375e91f5a13a4adc9b1497b271d9bc2a563f1)可供对照。本轮单独列明应用策略、批量追加、格式互通及其验证。最终有效贡献由赛事方认定。 |
 | 开源合规 | 见第 2 节第 9 项。运行时无外部 MoonBit 模块依赖。 |
 | AI 可解释 | README 披露 Codex 辅助范围。作者应能解释可信请求数据的来源、根令牌为何必须自带范围限制、批量追加如何保持签名顺序，以及绑定为何无法防止整套凭证重放。 |
+
+### 申报范围与实质贡献
+
+[申报快照至发布提交](https://github.com/wccerty/macaroon/compare/608375e...704c6e3)有 15 个后续提交。按第 4 节口径，核心有效行由 840 增至 1110，测试由 55 增至 106。起点取自申报书注明的快照。实际初审日期需用通知邮件核对，不把快照后全部变更直接认定为初审后工作量。
+
+| 申报承诺 | 0.4.0 中可运行的证据 |
+| --- | --- |
+| 只读报表委托 | [只读示例](../cookbook/readonly_attenuation/main.mbt)验证允许读取、拒绝删除和跨报表访问。[限时分享](../cookbook/timed_share/main.mbt)增加受众和时间边界。 |
+| 第三方二次认证 | [保险库示例](../cookbook/third_party_auth/main.mbt)核对未绑定、错绑、会话不符及正确凭证。[递归验证测试](../verifier/verify_test.mbt)覆盖嵌套验证。 |
+| 历史凭证迁移 | [迁移示例](../cookbook/format_migration/main.mbt)覆盖 v1、v2 和 JSON 转换及篡改拒绝。[上游测试](../codec/reference_test.mbt)保留 16 条验证判定与 3 组序列化样本。 |
+
+按[第 4.1 节](https://bxup9uklfcb.feishu.cn/wiki/Dx4Bwd6D1i3GfHkajQCcF7SznEd#LWUCdymbkoJWtQxsIJkcrAqNnFn)核查生态重合。2026-12-23 的 `moon search macaroon` 与 `moon search macaroons` 均只返回本模块。相邻的 [Biscuit 库](https://github.com/Zcxssxx/biscuit-moonbit)使用 Biscuit 令牌与 Datalog。本库面向 Macaroons 格式、条件委托、绑定凭证及与 pymacaroons 的双向数据交换。关键词检索不能证明申报时所有同类项目的情况。
 
 ## 4. 核心工作与兼容性
 
@@ -90,7 +104,32 @@ moon check --deny-warn
 moon test -v
 ```
 
-## 7. 待确认事项
+## 7. 交付前需要核实的事项
 
-1. 核对参赛场次与当期通知。如主赛需要双平台交付，补充可访问的 GitLink 仓库与提交记录。赛事方尚未就本轮作出验收结论。
-2. 密码实现尚未经独立安全审计。业务部署前需评估密钥管理、随机源、输入预算、可信时钟和防重放策略。
+1. 对照[阶段一申报要求](https://bxup9uklfcb.feishu.cn/wiki/Dx4Bwd6D1i3GfHkajQCcF7SznEd#doxcnVzdeyiFXRUjuZCelRf30fh)和实际获批问卷。核对作者亲笔撰写的一页 Markdown、三个完整场景、项目归类、参考来源及通知邮件。保留原始申报记录，终验另附 0.4.0 的提交和 CI 链接。按本期通知确认截止时间、入口和提交回执。
+2. 根据[基础激励限制](https://bxup9uklfcb.feishu.cn/wiki/Dx4Bwd6D1i3GfHkajQCcF7SznEd#NPxvdCw96okOpoxRqvCcRud8nx8)保留有实质新增工作的记录。作者需能说明技术选择及 AI 辅助内容，解释与相邻项目的差异。章程未在九项内设定最低行数、提交数或测试覆盖率。
+3. [第三方声明](../THIRD_PARTY.md)已注明 libsodium 参考数据缺少原始生成器版本。下附独立复算记录。密码实现未经过独立安全审计。业务部署前需评估密钥管理、随机源、输入预算、可信时钟和防重放策略。
+
+## 附录　参考数据独立复算
+
+2026-12-23 在发布提交的独立目录中，使用 Python 3.11.4 与 PyNaCl 1.6.2 复算 [secretbox 测试](../crypto/secretbox_test.mbt)中的 72 字节样本和 512 轮摘要，两项均与固定期望值一致。复算只使用公开的测试输入。它验证期望值可以重现，原始生成器版本仍未知。
+
+按照 [README 的互操作环境说明](../README.md#双向互操作测试)安装测试依赖。在模块根目录用该环境的 Python 运行下方代码，保留默认断言检查。
+
+```python
+from pathlib import Path
+from nacl.secret import SecretBox
+import hmac, nacl, sys
+print(sys.version.split()[0], nacl.__version__)
+source = Path('crypto/secretbox_test.mbt').read_text(encoding='utf8')
+first = bytes(SecretBox(bytes(range(32))).encrypt(bytes(range(32, 64)), bytes(range(24))))
+assert len(first) == 72 and '"' + first.hex() + '"' in source
+state = b'cross-check'
+for _ in range(512):
+    key = hmac.digest(state, b'key', 'sha256')
+    nonce = hmac.digest(state, b'nonce', 'sha256')[:24]
+    msg = hmac.digest(state, b'message', 'sha256')
+    state = hmac.digest(state, bytes(SecretBox(key).encrypt(msg, nonce)), 'sha256')
+assert '"' + state.hex() + '"' in source
+print('72 bytes and 512 rounds OK', state.hex())
+```
