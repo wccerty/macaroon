@@ -1,7 +1,31 @@
-"""Create a separate consumer of the unpacked module in CI's temporary directory."""
+"""Check cookbook output and the packaged API examples on all CI hosts."""
 
+import argparse
 import re
+import subprocess
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile
+
+
+ROOT = Path(__file__).resolve().parents[2]
+RECIPES = {
+    "readonly_attenuation": ["GET allowed", "DELETE denied", "other report denied"],
+    "third_party_auth": ["unbound denied", "wrong root denied", "other session denied", "bound allowed"],
+    "format_migration": ["v1 -> v2 -> JSON verified", "tampered record denied"],
+    "timed_share": ["before start denied", "at start allowed", "other service denied", "at expiry denied"],
+}
+
+
+def check_recipes():
+    for name, expected in RECIPES.items():
+        output = subprocess.check_output(
+            ["moon", "run", f"cookbook/{name}"], cwd=ROOT, encoding="utf-8"
+        )
+        # Accept LF and CRLF while preserving the exact line content and order.
+        if output.splitlines() != expected:
+            raise ValueError(f"{name}: expected {expected!r}, got {output.splitlines()!r}")
+        print(f"{name}: {len(expected)} lines OK")
 
 
 def examples(path):
@@ -9,13 +33,13 @@ def examples(path):
     return re.findall(r"^```moonbit\n(.*?)^```$", text, re.MULTILINE | re.DOTALL)
 
 
-def main():
-    source = Path("src")
+def create_consumer(workspace):
+    source = workspace / "src"
     module = (source / "moon.mod").read_text(encoding="utf-8")
     version = re.search(r'^version\s*=\s*"([^"]+)"', module, re.MULTILINE)[1]
-    consumer = Path("consumer")
+    consumer = workspace / "consumer"
     consumer.mkdir()
-    Path("moon.work").write_text('members = ["./src", "./consumer"]\n', encoding="utf-8")
+    (workspace / "moon.work").write_text('members = ["./src", "./consumer"]\n', encoding="utf-8")
     (consumer / "moon.mod").write_text(
         'name = "example/consumer"\n\n'
         f'import {{ "wccerty/macaroon@{version}", }}\n',
@@ -32,5 +56,39 @@ def main():
     (consumer / "report_test.mbt").write_text(read_report + "\n" + timed_report, encoding="utf-8")
 
 
+def check_package():
+    required = (
+        "moon.mod", "LICENSE", "README.md", "THIRD_PARTY.md", "docs/api.md",
+        "docs/wire-formats.md", "docs/benchmarks.md", "policy/moon.pkg",
+    )
+    with TemporaryDirectory(prefix="macaroon-") as temp:
+        workspace = Path(temp)
+        build = workspace / "build"
+        source = workspace / "src"
+        subprocess.run(
+            ["moon", "package", "--list", "--target-dir", build], cwd=ROOT, check=True
+        )
+        archive, = (build / "publish").glob("*.zip")
+        with ZipFile(archive) as package:
+            package.extractall(source)
+        if (source / "interop").exists():
+            raise ValueError("The test-only interop directory was packaged")
+        for name in required:
+            path = source / name
+            if not path.is_file() or not path.stat().st_size:
+                raise ValueError(f"Missing or empty packaged file: {name}")
+        # Exercise the module alone before adding the external consumer.
+        subprocess.run(["moon", "check", "--deny-warn"], cwd=source, check=True)
+        subprocess.run(["moon", "test"], cwd=source, check=True)
+        create_consumer(workspace)
+        subprocess.run(["moon", "check", "--deny-warn"], cwd=workspace, check=True)
+        subprocess.run(["moon", "test", "consumer"], cwd=workspace, check=True)
+
+
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("check", choices=["recipes", "package"])
+    if parser.parse_args().check == "recipes":
+        check_recipes()
+    else:
+        check_package()

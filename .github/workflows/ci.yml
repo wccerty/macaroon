@@ -4,20 +4,27 @@ permissions:
   contents: read
 jobs:
   cookbook:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    name: Check (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Install MoonBit
-        shell: bash
-        run: |
-          curl --retry 3 -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
-          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+        uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100
+        with:
+          version: latest
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.11'
       - run: moon version --all
       - name: Require moonc 1.0.0-rc3 or newer
-        run: python3 .github/scripts/check_moonc.py
+        run: python .github/scripts/check_moonc.py
       - run: moon fmt --check
       - run: moon check --target all --deny-warn
       - run: moon info --target all
@@ -28,37 +35,16 @@ jobs:
       - name: Run release benchmarks
         run: moon bench policy --target wasm --release --no-parallelize
       - name: Exchange fresh tokens with pymacaroons
-        shell: bash
+        shell: python
         run: |
-          python3 -m venv "$RUNNER_TEMP/interop"
-          "$RUNNER_TEMP/interop/bin/python" -m pip install --only-binary=:all: -r interop/requirements.txt
-          "$RUNNER_TEMP/interop/bin/python" interop/check.py
+          import os, subprocess, sys
+          from pathlib import Path
+          env = Path(os.environ["RUNNER_TEMP"]) / "interop"
+          subprocess.run([sys.executable, "-m", "venv", env], check=True)
+          python = env / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+          subprocess.run([python, "-m", "pip", "install", "--only-binary=:all:", "-r", "interop/requirements.txt"], check=True)
+          subprocess.run([python, "interop/check.py"], check=True)
       - name: Check recipe output
-        shell: bash
-        run: |
-          check_recipe() {
-            local actual
-            actual=$(moon run "cookbook/$1") || return 1
-            diff -u <(printf '%s\n' "$2") <(printf '%s\n' "$actual")
-          }
-          check_recipe readonly_attenuation $'GET allowed\nDELETE denied\nother report denied'
-          check_recipe third_party_auth $'unbound denied\nwrong root denied\nother session denied\nbound allowed'
-          check_recipe format_migration $'v1 -> v2 -> JSON verified\ntampered record denied'
-          check_recipe timed_share $'before start denied\nat start allowed\nother service denied\nat expiry denied'
+        run: python .github/scripts/check_examples.py recipes
       - name: Test packaged sources without publishing
-        shell: bash
-        run: |
-          dest=$(mktemp -d)
-          moon package --list --target-dir "$dest/build"
-          unzip -q "$dest"/build/publish/*.zip -d "$dest/src"
-          cd "$dest/src"
-          test ! -d interop
-          for file in moon.mod LICENSE README.md THIRD_PARTY.md docs/api.md docs/wire-formats.md docs/benchmarks.md policy/moon.pkg; do
-            test -s "$file"
-          done
-          moon check --deny-warn
-          moon test
-          cd "$dest"
-          python3 "$GITHUB_WORKSPACE/.github/scripts/check_examples.py"
-          moon check --deny-warn
-          moon test consumer
+        run: python .github/scripts/check_examples.py package
