@@ -6,6 +6,8 @@
 
 本报告记录工程自查结果，赛事验收由主办方判定。历史版本见 [0.3.0 验收记录](https://github.com/wccerty/macaroon/blob/ce23706eb5dbc453463c2e8269cc7bd427908548/.github/ACCEPTANCE.md)。
 
+**跨平台复核**　[CI 改动 cbcac1d](https://github.com/wccerty/macaroon/commit/cbcac1d8927f26da383f08fdec2a6b280930f8f8) 的 [Actions #14](https://github.com/wccerty/macaroon/actions/runs/52082809898) 在 Ubuntu、Windows 和 macOS 全部通过。三个任务使用同一提交，每个平台均通过四个后端的调试与优化测试。与发布提交相比，仅 `.github/` 内的检查脚本、工作流与报告发生了变化。重新打包后与注册表 0.4.0 的 53 个文件逐字节一致。详见第 5 节。
+
 ## 1. 适用章程和复核结论
 
 **十二月月赛通知**　已审核通过的选手无需再提交表格。赛事组将在 2027 年 1 月第一周验收，以 **2026 年 12 月 31 日 23:59** 的 GitHub 仓库快照为准。以下为截止前的复核记录。届时应以公开仓库的实际提交和对应的 [Actions 记录](https://github.com/wccerty/macaroon/actions/workflows/ci.yml) 为准。
@@ -22,11 +24,11 @@
 
 | # | 项目 | 结果与证据 |
 | --- | --- | --- |
-| 1 | MoonBit 为主，编译器 ≥ 1.0.0-rc3 | Windows 与 Ubuntu 均用 `moonc v1.0.0-rc3+59b6157b9` 验证。五个库包、四个应用示例、单元测试与性能基准使用 MoonBit。Python 仅用于开发期跨语言和文档测试。 |
-| 2 | 公开仓库与提交历史 | [GitHub 仓库](https://github.com/wccerty/macaroon) 已核实为公开。截至[复核提交 7fcf494](https://github.com/wccerty/macaroon/commits/7fcf494830385a24299763ed571440da04119e40) 共 36 个提交，分布在 12 月 19、22、23 日，逐次比对文件树未发现空提交。 |
+| 1 | MoonBit 为主，编译器 ≥ 1.0.0-rc3 | Ubuntu、Windows 和 macOS 均用 `moonc v1.0.0-rc3+59b6157b9` 验证。五个库包、四个应用示例、单元测试与性能基准使用 MoonBit。Python 仅用于开发与 CI 检查。 |
+| 2 | 公开仓库与提交历史 | [GitHub 仓库](https://github.com/wccerty/macaroon) 已核实为公开。截至[跨平台提交 cbcac1d](https://github.com/wccerty/macaroon/commits/cbcac1d8927f26da383f08fdec2a6b280930f8f8) 共 38 个提交，分布在 12 月 19、22、23、27 日。 |
 | 3 | 工程结构与核心能力 | [crypto](../crypto/) 提供底层运算，[token](../token/) 构造不可变令牌，[codec](../codec/) 处理线格式，[verifier](../verifier/) 验证根令牌和凭证，[policy](../policy/) 约束目标与时间。新增接口与核心工作量见第 4 节。 |
 | 4 | README 可复现 | [安装说明](../README.md#安装与接入)已更新至 0.4.0。使用解包源码创建[独立消费模块](scripts/check_examples.py)，直接提取 README 和 [API 指南](../docs/api.md#限时请求授权)中的代码运行，2/2 通过。 |
-| 5 | 持续集成 | [工作流](workflows/ci.yml)增加 Wasm 基准、Python 双向验证、限时示例输出和打包后文档测试。[Ubuntu 任务](https://github.com/wccerty/macaroon/actions/runs/51359697936/job/158676421864) 共 17 个步骤，全部成功。[报告提交的 CI #11](https://github.com/wccerty/macaroon/actions/runs/51360370967) 同样全部通过。 |
+| 5 | 持续集成 | [工作流](workflows/ci.yml)在推送、拉取请求与手动触发时运行。三个系统各自检查编译器版本、格式及警告，生成接口与文档，构建后执行测试、基准、互操作、示例与解包复测。[三平台结果](https://github.com/wccerty/macaroon/actions/runs/52082809898)全部成功。 |
 | 6 | 可运行示例 | [只读报表](../cookbook/readonly_attenuation/main.mbt)、[二次认证](../cookbook/third_party_auth/main.mbt)、[格式迁移](../cookbook/format_migration/main.mbt)、[限时分享](../cookbook/timed_share/main.mbt)共 13 行输出逐行核对通过。 |
 | 7 | 核心路径测试 | 21 个普通测试文件和源码内可执行文档示例，每组共 106 项。覆盖点、边界和互操作范围见第 5 节。 |
 | 8 | Mooncakes 发布 | 按[模块规范](https://docs.moonbitlang.com/en/latest/toolchain/moon/module.html)核对 [moon.mod](../moon.mod) 中的包名、语义版本、仓库、描述、README 和许可证。0.4.0 已发布并通过注册表下载复验。 |
@@ -62,7 +64,7 @@
 | 观察项 | abc2midi | Macaroons 0.4.0 |
 | --- | --- | --- |
 | 交付与演示 | [README](https://github.com/Milky2018/abc2midi/blob/316a1e7c4390df7617de634b6dbe50d93ce9af64/README.md)提供库、命令行和浏览器演示 | 可安装库、四个可运行示例和对应输出。可从[限时分享](../cookbook/timed_share/main.mbt)直接检查允许和拒绝结果。 |
-| 测试环境 | [检查任务](https://github.com/Milky2018/abc2midi/actions/runs/51307483887)覆盖 Ubuntu、macOS、Windows，四个后端各运行调试与优化测试 | Ubuntu CI 和 Windows 本机均覆盖四个后端的两种构建。尚无 macOS 验证记录。 |
+| 测试环境 | [检查任务](https://github.com/Milky2018/abc2midi/actions/runs/51307483887)覆盖 Ubuntu、macOS、Windows，四个后端各运行调试与优化测试 | [三平台 CI](https://github.com/wccerty/macaroon/actions/runs/52082809898)覆盖相同的系统、后端和构建模式。各系统还验证跨语言交换、示例输出、打包与独立接入。 |
 | 功能证据 | 按功能分类列出支持范围及使用方式 | 对照上游样本、跨语言实时互验、异常输入、打包解压与外部模块接入，分别说明[格式边界](../docs/wire-formats.md)与[性能测量条件](../docs/benchmarks.md)。 |
 
 ## 4. 核心工作与兼容性
@@ -83,7 +85,25 @@
 
 ## 5. 本机与远端验证
 
-12 月 27 日在 Windows x64 单独配置了 Moon 0.1.20261218 (6ec65ea) 与 moonc v1.0.0-rc3+59b6157b9，使用 Python 3.11.4 复验。此前的本机基准使用 rc2，历史耗时仍按[原测量环境](../docs/benchmarks.md)标注。格式、四后端零警告检查、接口生成、文档生成、构建和 Git 差异空白检查通过。下表中各组结果在本机和 GitHub Actions 的 Ubuntu 环境一致。
+### 三平台 CI 记录
+
+[Actions #14](https://github.com/wccerty/macaroon/actions/runs/52082809898) 的三个任务均使用 `moonc v1.0.0-rc3+59b6157b9`。下表的镜像取自该次运行日志，后续 `latest` 镜像可能更新。工作流关闭了矩阵的提前取消功能，单个平台出错时其余平台仍会跑完。
+
+| 任务日志 | 运行镜像 | 步骤 | Debug | Release | 解包测试 | 文档接入 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| [macos-latest](https://github.com/wccerty/macaroon/actions/runs/52082809898/job/161043312117) | `macos-26-arm64` | 20/20 | 4 × 106/106 | 4 × 106/106 | 106/106 | 2/2 |
+| [ubuntu-latest](https://github.com/wccerty/macaroon/actions/runs/52082809898/job/161043312005) | `ubuntu-26.04` | 20/20 | 4 × 106/106 | 4 × 106/106 | 106/106 | 2/2 |
+| [windows-latest](https://github.com/wccerty/macaroon/actions/runs/52082809898/job/161043311878) | `windows-2025-vs2026` | 20/20 | 4 × 106/106 | 4 × 106/106 | 106/106 | 2/2 |
+
+主测试共 3 个系统 × 4 个后端 × 2 种构建 × 106 项，合计 **2,544 次通过**。这里重复运行同一组 106 项测试，未将基准、解包测试或示例重复计入。
+
+- 每个平台分别通过 6 项 Wasm 优化基准、3 种格式的 Python 双向验证、4 个配方的 13 行输出核对。基准只校验能否成功执行。
+- [示例检查脚本](scripts/check_examples.py)按行比较输出，兼容 LF 和 CRLF。它在临时目录中解包，再用独立模块执行 README 和 API 指南的示例。CI 仅打包和复测，不执行发布。
+- 工作流使用固定提交的 [setup-moonbit（MIT）](https://github.com/moonbit-community/setup-moonbit/blob/04293a8a813bfd4b6c2fce22701b52ae1050d100/LICENSE) 和 [setup-python（MIT）](https://github.com/actions/setup-python/blob/ece7cb06caefa5fff74198d8649806c4678c61a1/LICENSE) 配置工具链。Python 3.11 在各任务的临时虚拟环境中安装[互操作依赖](../interop/requirements.txt)。这些工具不随正式包发布。
+
+### 本机复验与各后端结果
+
+12 月 27 日在 Windows x64 单独配置了 Moon 0.1.20261218 (6ec65ea) 与 moonc v1.0.0-rc3+59b6157b9，使用 Python 3.11.4 复验。此前的本机基准使用 rc2，历史耗时仍按[原测量环境](../docs/benchmarks.md)标注。格式、四后端零警告检查、接口生成、文档生成、构建和 Git 差异空白检查通过。下表中各组结果在本机和三个 GitHub Actions 环境一致。
 
 | 后端 | Debug | Release |
 | --- | ---: | ---: |
