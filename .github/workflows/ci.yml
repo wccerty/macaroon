@@ -16,6 +16,8 @@ jobs:
           curl --retry 3 -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
           echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
       - run: moon version --all
+      - name: Require moonc 1.0.0-rc3 or newer
+        run: python3 .github/scripts/check_moonc.py
       - run: moon fmt --check
       - run: moon check --target all --deny-warn
       - run: moon info --target all

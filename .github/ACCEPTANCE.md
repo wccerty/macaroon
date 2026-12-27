@@ -1,6 +1,6 @@
 # Macaroon 验收自查报告
 
-**2026-12-23 · wccerty/macaroon · 0.4.0 正式版**
+**2026-12-27 复核 · wccerty/macaroon · 0.4.0 正式版**
 
 [发布提交 704c6e3](https://github.com/wccerty/macaroon/commit/704c6e39c46c4b7f61b53216962314608eb31358) 的 [GitHub Actions #10](https://github.com/wccerty/macaroon/actions/runs/51359697936) 全部通过后，已在 [Mooncakes](https://mooncakes.io/docs/wccerty/macaroon) 发布 `0.4.0`。从注册表重新安装后，53 个文件与发布提交逐字节一致，4 项独立接入测试通过。发布过程与复验方法见第 6 节。
 
@@ -8,9 +8,13 @@
 
 ## 1. 适用章程和复核结论
 
-申报材料标明 **2026 年 MoonBit 黑客松十二月赛 · 新生态项目建设**。本次直接核对[官方章程第 5.1 节阶段三](https://bxup9uklfcb.feishu.cn/wiki/Dx4Bwd6D1i3GfHkajQCcF7SznEd#doxcnhJF38hpDWBd4wNdweX6J5b)的九项要求，以及[第七章](https://bxup9uklfcb.feishu.cn/wiki/Dx4Bwd6D1i3GfHkajQCcF7SznEd#doxcns76oTzE8vI3q5F8Gohxgme)和[第九章](https://bxup9uklfcb.feishu.cn/wiki/Dx4Bwd6D1i3GfHkajQCcF7SznEd#doxcncBJhwEV1HN5MBv2Jy0a1We)。以 12 月 10 日修订的正文为准。[十二月赛官网](https://moonbitlang.github.io/Hackathon2026/)的六项概述另列在第 3 节。
+**十二月月赛通知**　已审核通过的选手无需再提交表格。赛事组将在 2027 年 1 月第一周验收，以 **2026 年 12 月 31 日 23:59** 的 GitHub 仓库快照为准。以下为截止前的复核记录。届时应以公开仓库的实际提交和对应的 [Actions 记录](https://github.com/wccerty/macaroon/actions/workflows/ci.yml) 为准。
 
-**工程复核结论**　按 Macaroons 授权库的申报范围，九项均有对应的可检查材料。第 1 至 8 项的工程检查通过，第 9 项核实了许可文本、来源声明和随包文件，作者对独立实现和来源授权的确认仍需保留。报名、初审、问卷提交及赛事方最终判定无法由仓库证明。
+**编译器要求**　通知规定 `moonc` 不低于 `1.0.0-rc3`。[发布提交的 CI #10](https://github.com/wccerty/macaroon/actions/runs/51359697936/job/158676421864) 和 [复核提交的 CI #12](https://github.com/wccerty/macaroon/actions/runs/51368908628/job/158708336379) 在 `moon version --all` 步骤均记录 `moonc v1.0.0-rc3+59b6157b9`，四个后端的调试与优化测试全部通过。复现时检查输出中的 `moonc` 行。CI 在格式检查前运行[版本检查脚本](scripts/check_moonc.py)，遇到过低或无法识别的版本会停止。
+
+申报材料标明 **2026 年 MoonBit 黑客松十二月赛 · 新生态项目建设**。本次直接核对[官方章程第 5.1 节阶段三](https://bxup9uklfcb.feishu.cn/wiki/Dx4Bwd6D1i3GfHkajQCcF7SznEd#doxcnhJF38hpDWBd4wNdweX6J5b)的九项要求，以及[第七章](https://bxup9uklfcb.feishu.cn/wiki/Dx4Bwd6D1i3GfHkajQCcF7SznEd#doxcns76oTzE8vI3q5F8Gohxgme)和[第九章](https://bxup9uklfcb.feishu.cn/wiki/Dx4Bwd6D1i3GfHkajQCcF7SznEd#doxcncBJhwEV1HN5MBv2Jy0a1We)。结合 12 月 10 日修订的章程与本期月末通知逐条核对。[十二月赛官网](https://moonbitlang.github.io/Hackathon2026/)的六项概述另列在第 3 节。
+
+**工程复核结论**　按 Macaroons 授权库的申报范围，九项均有对应的可检查材料。第 1 至 8 项的工程检查通过，第 9 项核实了许可文本、来源声明和随包文件，作者对独立实现和来源授权的确认仍需保留。参赛资格与最终验收结果由赛事方确认。
 
 十二月章程第 2 项要求 GitHub 仓库公开且有清晰历史。[七月 OSC2026 主赛章程](https://bxup9uklfcb.feishu.cn/wiki/Cv5owfd9xiT9Z5k6d8scJlV0n1a#Qi7IdiElPoGn7KxXHG2cGscJnxh)的同一项另要求 GitLink。后者不列入十二月赛的缺项。如赛事组另行发布本期补充通知，以当期通知为准。
 
@@ -18,8 +22,8 @@
 
 | # | 项目 | 结果与证据 |
 | --- | --- | --- |
-| 1 | 主要实现语言 | 五个库包、四个应用示例、单元测试与性能基准使用 MoonBit。Python 仅用于开发期跨语言和文档测试。 |
-| 2 | 公开仓库与提交历史 | [GitHub 仓库](https://github.com/wccerty/macaroon) 已核实为公开。截至[报告提交 68deed2](https://github.com/wccerty/macaroon/commits/68deed2cb2e9bda4f7f53c6edd2d0a8ffc166a20) 共 35 个提交，分布在 12 月 19、22、23 日，逐次比对文件树未发现空提交。 |
+| 1 | MoonBit 为主，编译器 ≥ 1.0.0-rc3 | Windows 与 Ubuntu 均用 `moonc v1.0.0-rc3+59b6157b9` 验证。五个库包、四个应用示例、单元测试与性能基准使用 MoonBit。Python 仅用于开发期跨语言和文档测试。 |
+| 2 | 公开仓库与提交历史 | [GitHub 仓库](https://github.com/wccerty/macaroon) 已核实为公开。截至[复核提交 7fcf494](https://github.com/wccerty/macaroon/commits/7fcf494830385a24299763ed571440da04119e40) 共 36 个提交，分布在 12 月 19、22、23 日，逐次比对文件树未发现空提交。 |
 | 3 | 工程结构与核心能力 | [crypto](../crypto/) 提供底层运算，[token](../token/) 构造不可变令牌，[codec](../codec/) 处理线格式，[verifier](../verifier/) 验证根令牌和凭证，[policy](../policy/) 约束目标与时间。新增接口与核心工作量见第 4 节。 |
 | 4 | README 可复现 | [安装说明](../README.md#安装与接入)已更新至 0.4.0。使用解包源码创建[独立消费模块](scripts/check_examples.py)，直接提取 README 和 [API 指南](../docs/api.md#限时请求授权)中的代码运行，2/2 通过。 |
 | 5 | 持续集成 | [工作流](workflows/ci.yml)增加 Wasm 基准、Python 双向验证、限时示例输出和打包后文档测试。[Ubuntu 任务](https://github.com/wccerty/macaroon/actions/runs/51359697936/job/158676421864) 共 17 个步骤，全部成功。[报告提交的 CI #11](https://github.com/wccerty/macaroon/actions/runs/51360370967) 同样全部通过。 |
@@ -51,6 +55,16 @@
 
 按[第 4.1 节](https://bxup9uklfcb.feishu.cn/wiki/Dx4Bwd6D1i3GfHkajQCcF7SznEd#LWUCdymbkoJWtQxsIJkcrAqNnFn)核查生态重合。2026-12-23 的 `moon search macaroon` 与 `moon search macaroons` 均只返回本模块。相邻的 [Biscuit 库](https://github.com/Zcxssxx/biscuit-moonbit)使用 Biscuit 令牌与 Datalog。本库面向 Macaroons 格式、条件委托、绑定凭证及与 pymacaroons 的双向数据交换。关键词检索不能证明申报时所有同类项目的情况。
 
+### 与赛事参照项目的对照
+
+按本期通知将 [abc2midi 的 316a1e7 版本](https://github.com/Milky2018/abc2midi/tree/316a1e7c4390df7617de634b6dbe50d93ce9af64) 用作工程自查参照。通知中的约 70 分是对参照项目的描述，不能由测试条数折算本项目分数。
+
+| 观察项 | abc2midi | Macaroons 0.4.0 |
+| --- | --- | --- |
+| 交付与演示 | [README](https://github.com/Milky2018/abc2midi/blob/316a1e7c4390df7617de634b6dbe50d93ce9af64/README.md)提供库、命令行和浏览器演示 | 可安装库、四个可运行示例和对应输出。可从[限时分享](../cookbook/timed_share/main.mbt)直接检查允许和拒绝结果。 |
+| 测试环境 | [检查任务](https://github.com/Milky2018/abc2midi/actions/runs/51307483887)覆盖 Ubuntu、macOS、Windows，四个后端各运行调试与优化测试 | Ubuntu CI 和 Windows 本机均覆盖四个后端的两种构建。尚无 macOS 验证记录。 |
+| 功能证据 | 按功能分类列出支持范围及使用方式 | 对照上游样本、跨语言实时互验、异常输入、打包解压与外部模块接入，分别说明[格式边界](../docs/wire-formats.md)与[性能测量条件](../docs/benchmarks.md)。 |
+
 ## 4. 核心工作与兼容性
 
 对照[已发布的 0.3.0 源码](https://github.com/wccerty/macaroon/tree/eb1c3e9c7617a142e8c7882a15f9b0238be57116)和 0.4.0 发布提交的 `pkg.generated.mbti`。原四包仅增加 [Macaroon::restrict_all](../token/token.mbt)、[encode_v2_base64 和 decode_v2_base64](../codec/v2.mbt)。原有签发、绑定、嵌套验证、请求解码与格式迁移接口均保留。
@@ -69,7 +83,7 @@
 
 ## 5. 本机与远端验证
 
-本机为 Windows x64，Moon 0.1.20261207 (454d7df)，moonc v1.0.0-rc2+ca74ebe6d，Python 3.11.4。格式、四后端零警告检查、接口生成、文档生成、构建和 Git 差异空白检查通过。下表中各组结果在本机和 GitHub Actions 的 Ubuntu 环境一致。
+12 月 27 日在 Windows x64 单独配置了 Moon 0.1.20261218 (6ec65ea) 与 moonc v1.0.0-rc3+59b6157b9，使用 Python 3.11.4 复验。此前的本机基准使用 rc2，历史耗时仍按[原测量环境](../docs/benchmarks.md)标注。格式、四后端零警告检查、接口生成、文档生成、构建和 Git 差异空白检查通过。下表中各组结果在本机和 GitHub Actions 的 Ubuntu 环境一致。
 
 | 后端 | Debug | Release |
 | --- | ---: | ---: |
@@ -106,7 +120,7 @@ moon test -v
 
 ## 7. 交付前需要核实的事项
 
-1. 对照[阶段一申报要求](https://bxup9uklfcb.feishu.cn/wiki/Dx4Bwd6D1i3GfHkajQCcF7SznEd#doxcnVzdeyiFXRUjuZCelRf30fh)和实际获批问卷。核对作者亲笔撰写的一页 Markdown、三个完整场景、项目归类、参考来源及通知邮件。保留原始申报记录，终验另附 0.4.0 的提交和 CI 链接。按本期通知确认截止时间、入口和提交回执。
+1. 已通过初审的选手只需保持获批仓库公开，将开发成果在截止前推送至 GitHub，并核实远端提交与 CI。申报材料留档，月末通知无需另交验收表。
 2. 根据[基础激励限制](https://bxup9uklfcb.feishu.cn/wiki/Dx4Bwd6D1i3GfHkajQCcF7SznEd#NPxvdCw96okOpoxRqvCcRud8nx8)保留有实质新增工作的记录。作者需能说明技术选择及 AI 辅助内容，解释与相邻项目的差异。章程未在九项内设定最低行数、提交数或测试覆盖率。
 3. [第三方声明](../THIRD_PARTY.md)已注明 libsodium 参考数据缺少原始生成器版本。下附独立复算记录。密码实现未经过独立安全审计。业务部署前需评估密钥管理、随机源、输入预算、可信时钟和防重放策略。
 
