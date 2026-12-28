@@ -1,5 +1,16 @@
 name: MoonBit
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      macos_runner:
+        description: macOS runner for this verification
+        type: choice
+        default: macos-26-intel
+        options:
+          - macos-26-intel
+          - macos-latest
 permissions:
   contents: read
 jobs:
@@ -8,7 +19,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os:
+          - ubuntu-latest
+          - windows-latest
+          # Keep Arm64 selectable while hosted Arm64 runners are capacity constrained.
+          - ${{ inputs.macos_runner || 'macos-26-intel' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
