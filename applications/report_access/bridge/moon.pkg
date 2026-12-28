@@ -1,0 +1,11 @@
+import {
+  "example/report_access/access",
+}
+
+pkgtype(kind: "foreign_library")
+
+supported_targets = "js"
+
+options(
+  link: { "js": { "format": "esm" } },
+)

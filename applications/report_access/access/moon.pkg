@@ -1,0 +1,8 @@
+import {
+  "moonbitlang/core/json",
+  "moonbitlang/core/encoding/hex",
+  "moonbitlang/core/encoding/utf8",
+  "wccerty/macaroon/token",
+  "wccerty/macaroon/policy",
+  "wccerty/macaroon/codec",
+}

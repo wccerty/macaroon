@@ -1,0 +1,8 @@
+import {
+  "moonbitlang/core/env",
+  "example/report_access/access",
+}
+
+pkgtype(kind: "executable")
+
+supported_targets = "native"

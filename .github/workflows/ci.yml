@@ -48,3 +48,32 @@ jobs:
         run: python .github/scripts/check_examples.py recipes
       - name: Test packaged sources without publishing
         run: python .github/scripts/check_examples.py package
+      - name: Resolve published dependency in independent consumer
+        working-directory: applications/report_access
+        run: moon update
+      - name: Check independent application on every backend
+        working-directory: applications/report_access
+        shell: python
+        run: |
+          import subprocess
+          tree = subprocess.check_output(["moon", "tree"])
+          print(tree.decode("ascii", errors="replace"))
+          if not any(line.split()[-1:] == [b"wccerty/macaroon@0.4.0"] for line in tree.splitlines()):
+              raise SystemExit("Expected Mooncakes wccerty/macaroon@0.4.0")
+          subprocess.run(["moon", "fmt", "--check"], check=True)
+          subprocess.run(["moon", "check", "--target", "all", "--deny-warn"], check=True)
+      - name: Test report access in debug
+        working-directory: applications/report_access
+        run: moon test access --target all
+      - name: Test report access in release
+        working-directory: applications/report_access
+        run: moon test access --target all --release
+      - name: Build native CLI and JS service
+        working-directory: applications/report_access
+        run: python build.py
+      - name: Exercise independent CLI and HTTP clients
+        working-directory: applications/report_access
+        run: python integration.py
+      - name: Reproduce the report sharing walkthrough
+        working-directory: applications/report_access
+        run: python demo.py

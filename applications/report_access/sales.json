@@ -1,0 +1,5 @@
+[
+  { "report": "7", "invoice": "S-101", "cents": "12400" },
+  { "report": "8", "invoice": "S-102", "cents": "4200" },
+  { "report": "7", "invoice": "S-103", "cents": "4900" }
+]

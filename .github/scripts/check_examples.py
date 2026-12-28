@@ -73,6 +73,8 @@ def check_package():
             package.extractall(source)
         if (source / "interop").exists():
             raise ValueError("The test-only interop directory was packaged")
+        if (source / "applications").exists():
+            raise ValueError("The independent applications directory was packaged")
         for name in required:
             path = source / name
             if not path.is_file() or not path.stat().st_size:
