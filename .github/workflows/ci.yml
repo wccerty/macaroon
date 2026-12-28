@@ -55,9 +55,9 @@ jobs:
         working-directory: applications/report_access
         shell: python
         run: |
-          import subprocess
+          import subprocess, sys
           tree = subprocess.check_output(["moon", "tree"])
-          print(tree.decode("ascii", errors="replace"))
+          sys.stdout.buffer.write(tree)
           if not any(line.split()[-1:] == [b"wccerty/macaroon@0.4.0"] for line in tree.splitlines()):
               raise SystemExit("Expected Mooncakes wccerty/macaroon@0.4.0")
           subprocess.run(["moon", "fmt", "--check"], check=True)
