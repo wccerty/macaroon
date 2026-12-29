@@ -63,12 +63,12 @@ jobs:
               raise SystemExit("Expected Mooncakes wccerty/macaroon@0.4.0")
           subprocess.run(["moon", "fmt", "--check"], check=True)
           subprocess.run(["moon", "check", "--target", "all", "--deny-warn"], check=True)
-      - name: Test report access in debug
+      - name: Test report access, capacity, expiry and invoice limits in debug
         working-directory: applications/report_access
-        run: moon test access --target all
-      - name: Test report access in release
+        run: moon test access --target all --verbose
+      - name: Test report access, capacity, expiry and invoice limits in release
         working-directory: applications/report_access
-        run: moon test access --target all --release
+        run: moon test access --target all --release --verbose
       - name: Build native CLI and JS service
         working-directory: applications/report_access
         run: python build.py

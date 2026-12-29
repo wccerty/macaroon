@@ -75,6 +75,10 @@ def check_package():
             raise ValueError("The test-only interop directory was packaged")
         if (source / "applications").exists():
             raise ValueError("The independent applications directory was packaged")
+        if (source / ".github").exists():
+            raise ValueError("GitHub-only files were packaged")
+        if (source / "README.md").read_bytes() != (ROOT / "README.md").read_bytes():
+            raise ValueError("Expected the library README in the published module")
         for name in required:
             path = source / name
             if not path.is_file() or not path.stat().st_size:
