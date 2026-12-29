@@ -10,17 +10,21 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[2]
 RECIPES = {
-    "readonly_attenuation": ["GET allowed", "DELETE denied", "other report denied"],
-    "third_party_auth": ["unbound denied", "wrong root denied", "other session denied", "bound allowed"],
-    "format_migration": ["v1 -> v2 -> JSON verified", "tampered record denied"],
-    "timed_share": ["before start denied", "at start allowed", "other service denied", "at expiry denied"],
+    "cookbook/readonly_attenuation": ["GET allowed", "DELETE denied", "other report denied"],
+    "cookbook/third_party_auth": ["unbound denied", "wrong root denied", "other session denied", "bound allowed"],
+    "cookbook/format_migration": ["v1 -> v2 -> JSON verified", "tampered record denied"],
+    "cookbook/timed_share": ["before start denied", "at start allowed", "other service denied", "at expiry denied"],
+    "delegation/example": [
+        "100 rows allowed", "101 rows denied", "mixed folders denied",
+        "other tenant denied", "expired grant denied",
+    ],
 }
 
 
 def check_recipes():
     for name, expected in RECIPES.items():
         output = subprocess.check_output(
-            ["moon", "run", f"cookbook/{name}"], cwd=ROOT, encoding="utf-8"
+            ["moon", "run", name], cwd=ROOT, encoding="utf-8"
         )
         # Accept LF and CRLF while preserving the exact line content and order.
         if output.splitlines() != expected:
@@ -75,6 +79,8 @@ def check_package():
             raise ValueError("The test-only interop directory was packaged")
         if (source / "applications").exists():
             raise ValueError("The independent applications directory was packaged")
+        if (source / "delegation").exists():
+            raise ValueError("The source-only delegation preview was packaged")
         if (source / ".github").exists():
             raise ValueError("GitHub-only files were packaged")
         if (source / "README.md").read_bytes() != (ROOT / "README.md").read_bytes():

@@ -41,6 +41,10 @@ moon add wccerty/macaroon@0.4.0
 | 第三方二次认证与凭证绑定 | `moon run cookbook/third_party_auth` |
 | 历史格式迁移 | `moon run cookbook/format_migration` |
 
+## 多租户批量授权（源码预览）
+
+仓库中的 [delegation 核心包](../delegation/README.md) 支持租户隔离、精确路径和子目录、方法集合、有效期及整批用量限制。在仓库根目录运行 `moon run delegation/example`，可看到 100 行导出获准，101 行、跨目录、跨租户和过期请求均被拒绝。这个预览包未包含在 Mooncakes 0.4.0 中。
+
 ## 版本与功能演进
 
 从 [0.1.0 的签发、委托、绑定和格式迁移](https://github.com/wccerty/macaroon/tree/608375e91f5a13a4adc9b1497b271d9bc2a563f1) 起，后续版本保留了原有公开接口。

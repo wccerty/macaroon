@@ -1,0 +1,6 @@
+import {
+  "wccerty/macaroon/codec",
+  "wccerty/macaroon/delegation",
+}
+
+pkgtype(kind: "executable")
