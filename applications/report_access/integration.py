@@ -24,14 +24,14 @@ def environment():
     return env
 
 
-def cli(*args, key=KEY, token=None, code=0):
+def cli(*args, key=KEY, token=None, code=0, stdin=None):
     env = environment()
     if key is not None:
         env["MACAROON_KEY_HEX"] = key
     if token is not None:
         env["MACAROON_TOKEN"] = token
     child = subprocess.run(
-        [CLI, *args], env=env, capture_output=True, timeout=15, encoding="utf8"
+        [CLI, *args], env=env, input=stdin, capture_output=True, timeout=15, encoding="utf8"
     )
     if child.returncode != code or child.stderr:
         raise AssertionError(f"{args[0]} returned {child.returncode}, expected {code}")
@@ -41,6 +41,42 @@ def cli(*args, key=KEY, token=None, code=0):
 
 
 class NativeCLI(unittest.TestCase):
+    def test_pipe_format_roundtrip_and_inspection(self):
+        wire = cli("issue", *SCOPE, "600")
+        self.assertIn("0.4.0", cli("--version", key=None))
+        inspected = json.loads(cli("inspect", "--stdin", stdin=wire+"\n", key=None))
+        self.assertFalse(inspected["verified"])
+        self.assertEqual(inspected["conditions"], 5)
+        self.assertEqual(inspected["identifier_hex"], b"invoice".hex())
+        for fmt in ("json", "v1"):
+            other = cli("convert", "v2", fmt, "--stdin", stdin=wire, key=None)
+            self.assertEqual(cli("check", fmt, token=other, key=None), "VALID_FORMAT_ONLY")
+            final = cli("convert", fmt, "v2", "--stdin", stdin=other, key=None)
+            self.assertEqual(final, wire)
+            self.assertEqual(cli("verify", *SCOPE, token=final), "ALLOW")
+        cli("check", "json", token=wire, code=1)
+
+    def test_json_decisions_and_invalid_input(self):
+        wire = cli("issue", *SCOPE, "600")
+        ok = json.loads(cli("--json", "verify", *SCOPE, "--stdin", stdin=wire, token="ignored"))
+        self.assertEqual(ok, {"ok": True, "result": "ALLOW"})
+        bad = json.loads(cli("verify", *SCOPE, "--json", token=wire, key=ADMIN, code=1))
+        self.assertEqual(bad, {"ok": False, "result": "DENY"})
+        self.assertFalse(json.loads(cli("--json", "check", "--stdin", stdin="", code=2))["ok"])
+        cli("convert", "v2", "unknown", token=wire, code=2)
+        cli("--stdin", "check", stdin="a" * 524545, code=2)
+
+    def test_batch_preserves_order_and_enforces_limits(self):
+        wire = cli("issue", *SCOPE, "600")
+        args = ["batch-verify", *SCOPE, "--stdin"]
+        result = json.loads(cli(*args, stdin=wire+"\nbad!\n"+wire+"\n", code=1))
+        self.assertEqual([i["allow"] for i in result["results"]], [True, False, True])
+        self.assertEqual([i["line"] for i in result["results"]], [1, 2, 3])
+        self.assertEqual(result["denied"], 1)
+        self.assertEqual(json.loads(cli(*args, stdin=(wire+"\n")*128))["allowed"], 128)
+        cli(*args, stdin=(wire+"\n")*129, code=2)
+        cli(*args, stdin=wire+"\n\n"+wire, code=2)
+
     def test_issue_verify_and_attenuate_offline(self):
         token = cli("issue", *SCOPE, "600")
         self.assertEqual(cli("verify", *SCOPE, token=token), "ALLOW")

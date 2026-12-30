@@ -1,5 +1,11 @@
 import {
   "moonbitlang/core/env",
+  "moonbitlang/core/async/stdio",
+  "moonbitlang/core/buffer",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/encoding/hex",
+  "wccerty/macaroon/codec",
+  "wccerty/macaroon/token",
   "example/report_access/access",
 }
 

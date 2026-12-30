@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'">
+<title>Macaroon · 授权实验室</title>
+<link rel="stylesheet" href="./style.css">
+<script type="module" src="./app.mjs"></script>
+</head>
+<body>
+<header><nav><div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3"><rect x="5" y="7" width="26" height="20" rx="6" transform="rotate(-22 18 17)"/><rect x="5" y="10" width="26" height="20" rx="6" transform="rotate(-22 18 20)"/></g><circle cx="18" cy="17" r="3" fill="currentColor"/></svg>Macaroon</div><span class="navtitle">授权实验室</span>
+<div class="links"><a href="https://github.com/wccerty/macaroon/blob/main/playground/README.md">使用指南</a><a href="https://github.com/wccerty/macaroon">GitHub ↗</a></div></nav></header>
+<main>
+<section class="intro"><div><p class="eyebrow">MOONBIT &nbsp; / &nbsp; WEBASSEMBLY</p>
+<h1>一张凭证，能做什么？</h1>
+<p>给报表访问设置边界，观察每次请求如何改变可用额度。</p></div>
+<span id="engine" role="status">正在载入引擎…</span></section>
+<noscript>请启用 JavaScript 和 WebAssembly GC 后使用本地演示。</noscript>
+<div id="panel" inert>
+<section class="ticket">
+  <div class="row"><div class="ticketTitle"><b>报表访问凭证</b><span id="status">载入中</span></div><button id="issue">↻ 重新签发</button></div>
+  <div class="route">
+    <div><small>01 / 租户</small><strong>north</strong><span>北区 · 报表服务</span></div>
+    <i></i><div><small>02 / 授权方法</small><strong id="methods">GET + POST</strong><span id="tier">根凭证</span></div>
+    <i></i><div><small>03 / 可访问目录</small><strong id="route">/reports</strong><span id="ceiling">含子目录 · 每批 120 行</span></div>
+  </div>
+  <div class="ticketFoot"><button id="narrow">收窄为销售只读 <span>↘</span></button><span id="hint">仅 GET · 每批 60 行 · 有效期缩至 5 分钟</span><button id="revoke">撤销凭证</button></div>
+</section>
+<div class="grid">
+<section class="card">
+  <div class="row"><h2>模拟请求</h2><button id="reset" class="text">恢复默认值</button></div>
+  <form id="request">
+  <div class="duo"><label>请求租户<select id="tenant"><option value="north">north · 北区</option><option value="south">south · 南区</option></select></label>
+  <label>请求方法<select id="verb"><option>GET</option><option>POST</option><option>DELETE</option></select></label></div>
+  <label>资源路径<select id="path"><option>/reports/sales/daily</option><option>/reports/sales</option><option>/reports/sales-archive</option><option>/reports/inventory</option><option>/admin</option></select></label>
+  <label>请求行数<input id="units" type="number" value="40" required min="1" max="10000" step="1"></label>
+  <button class="primary" id="submit">验证并使用凭证 <span>→</span></button>
+  </form>
+  <div id="decision" role="status" aria-live="polite"><b>准备就绪</b><p>试试默认的 40 行请求。通过后扣减一次访问和 40 行额度。</p></div>
+</section>
+<section class="card stats">
+  <div class="row"><h2>共享额度</h2><span id="clock">T + 0 s</span></div>
+  <div class="duo balances">
+    <div>可用次数<p><b id="count">3</b> / 3 次</p><progress max="3" value="3" id="countBar" aria-label="剩余次数"></progress></div>
+    <div>剩余行数<p><b id="rows">120</b> / 120 行</p><progress max="120" value="120" id="rowsBar" aria-label="剩余行数"></progress></div>
+  </div>
+  <div class="row time"><span id="expiry">剩余 600 秒</span><button id="step">+ 60 秒</button><button id="expire">跳至过期</button></div>
+  <div class="row"><h2>操作记录</h2><small>最近 20 条</small></div>
+  <ol id="history"></ol>
+</section>
+</div>
+<details class="card"><summary>查看演示令牌与授权条件 <span>v2 Base64url</span></summary>
+  <p id="preview"></p><code id="token"></code>
+  <p>仅供本页演示。离线令牌不包含剩余配额和撤销记录。</p>
+</details>
+</div>
+<footer>临时密钥由浏览器生成。授权与模拟时钟只在本页运行，刷新后清空。请勿使用真实凭证。</footer>
+</main>
+</body></html>

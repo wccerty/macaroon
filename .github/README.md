@@ -6,6 +6,12 @@
 
 **[运行报表分享演示](../applications/report_access/README.md#快速复现)** · [授权 CLI](../applications/report_access/README.md#离线验证-cli) · [库接入教程](../README.md#安装与接入) · [API 与错误处理](../docs/api.md) · [Mooncakes](https://mooncakes.io/docs/wccerty/macaroon)
 
+## [在线打开授权实验室 ↗](https://wccerty.github.io/macaroon/)
+
+浏览器中直接运行 MoonBit 编译的 WebAssembly。先验证一次 40 行的请求，再收窄为销售只读，改用 POST 重试。观察拒绝时的余额、撤销和到期行为。演示只使用本地临时密钥。
+
+[实验步骤与本地运行](../playground/README.md) · [通用授权状态管理](../state/README.md) · [多租户委托 CLI](../state/README.md#原生命令行) · [CLI 格式转换和批量验证](../applications/report_access/README.md#管道与批量验证)
+
 ## 试用限时报表分享
 
 财务人员允许同事查看一份报表两次。同事读取一次后，管理员撤销剩余权限。下列命令会启动本机 HTTP 服务，依次执行签发、读取、查询余量、撤销和再次读取，最后自动关闭服务。
@@ -36,6 +42,7 @@ moon add wccerty/macaroon@0.4.0
 
 | 场景 | 命令 |
 | --- | --- |
+| 多租户批量导出与整批额度 | `moon run delegation/example` |
 | 限时授权及到期拒绝 | `moon run cookbook/timed_share` |
 | 只读委托与跨报表拒绝 | `moon run cookbook/readonly_attenuation` |
 | 第三方二次认证与凭证绑定 | `moon run cookbook/third_party_auth` |

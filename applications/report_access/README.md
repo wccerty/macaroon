@@ -64,6 +64,30 @@ $LASTEXITCODE
 
 `shorten` 不需要签名密钥，也不验证来源。所有时间条件同时生效，后加的条件无法延长原有效期。离线 verify 不查询撤销和配额。服务签发的凭证可用其分享 ID、`reports GET /reports/7` 和签发密钥离线检查。独立签发的凭证没有对应的服务端记录，无法直接读取报表。
 
+### 管道与批量验证
+
+CLI 延续 0.4.0 的精确目标策略。使用 `--stdin` 从标准输入读取令牌，此时忽略 `MACAROON_TOKEN`。命令行参数不接收密钥和令牌。单条文本上限 65,536 个 UTF-16 代码单元，标准输入总上限 524,544 字节。原有 verify 和 shorten 仍使用 4,096 字符上限。
+
+| 命令 | 说明 |
+| --- | --- |
+| `version` 或 `--version` | 显示依赖的库版本 |
+| `inspect [格式]` | JSON 摘要含标识符十六进制、条件数、第三方条件数和位置有无。标记 verified=false，不显示签名或条件正文。 |
+| `check [格式]` | 只检查解码是否成功，返回 VALID_FORMAT_ONLY。此结果不能用于放行。 |
+| `convert 源格式 目标格式` | 转换后解码并核对令牌结构，无法无损往返时返回错误。 |
+| `batch-verify ID AUDIENCE METHOD PATH --stdin` | 每行一枚 v2 令牌，共用同一组可信目标和时钟，依序返回逐行 JSON 判定及汇总。允许 1 至 128 行，空行或超限返回 2。 |
+
+格式可用 `v1`、`v2`（默认，Base64url）、`json`（v2 JSON）。`--json` 将普通结果封装为 ok 和 result 字段，输入错误含 error 字段。inspect 和 batch-verify 始终直接输出 JSON。凭证拒绝返回 1，批量中任意一条被拒绝也返回 1。转换、查看和检查均不需要签名密钥。授权时请调用 verify。转换产物仍是凭证，请勿记录输出。
+
+沿用上文 Bash 会话中的 cli 和密钥，在仓库应用目录运行以下示例。
+
+```bash
+"$cli" issue invoice reports GET /reports/7 300 | "$cli" inspect --stdin
+"$cli" issue invoice reports GET /reports/7 300 | "$cli" convert v2 json --stdin | "$cli" convert json v2 --stdin | "$cli" verify invoice reports GET /reports/7 --stdin --json
+{ "$cli" issue invoice reports GET /reports/7 300; "$cli" issue invoice reports GET /reports/8 300; } | "$cli" batch-verify invoice reports GET /reports/7 --stdin
+```
+
+最后一条命令预期一条允许、一条拒绝，退出码 1。独立消费端不依赖源码预览包，多租户授权与跨请求状态请参阅[仓库状态包](https://github.com/wccerty/macaroon/tree/main/state)。
+
 ## 作为 HTTP 服务运行
 
 在本目录为服务进程配置两份独立的随机 32 字节十六进制值。签名密钥只保留在受信任的签发与验证端。管理员客户端只需 `REPORT_ADMIN_HEX`，接收者只需返回的 token。以下示例用 Bash 启动服务，PowerShell 可沿用上面的密钥生成命令并分别赋值。
@@ -113,4 +137,4 @@ python demo.py
 | 只有一条记录到期 | 到期前一秒仍满额，到期时恰好回收一个名额。旧凭证读取返回 403，其他有效授权仍可用。 |
 | 10,000 张发票 | 每张 100,000 分时，汇总值恰为 1,000,000,000 分。第 10,001 张使整份数据被拒绝，即使文件仍小于 1 MiB。 |
 
-原生 CLI 与 JS 适配层分别构建。[7 项黑盒测试](integration.py)通过子进程和本机 HTTP 请求核对退出码、错误路径、CLI 与服务互用、另一份发票数据及并发配额。六个请求争用同一次授权时应只出现一个 200 和五个 403。演示另行运行，不重复计入测试数。
+原生 CLI 与 JS 适配层分别构建。[10 项黑盒测试](integration.py)通过子进程和本机 HTTP 请求核对格式往返、标准输入、批量验证、错误路径、CLI 与服务互用、另一份发票数据及并发配额。六个请求争用同一次授权时应只出现一个 200 和五个 403。演示另行运行，不重复计入测试数。

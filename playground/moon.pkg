@@ -1,0 +1,14 @@
+import {
+  "wccerty/macaroon/state",
+  "wccerty/macaroon/delegation",
+  "wccerty/macaroon/token",
+  "wccerty/macaroon/codec",
+  "moonbitlang/core/buffer",
+  "moonbitlang/core/json",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/encoding/hex",
+}
+
+pkgtype(kind: "foreign_library")
+
+supported_targets = "wasm-gc"

@@ -79,8 +79,9 @@ def check_package():
             raise ValueError("The test-only interop directory was packaged")
         if (source / "applications").exists():
             raise ValueError("The independent applications directory was packaged")
-        if (source / "delegation").exists():
-            raise ValueError("The source-only delegation preview was packaged")
+        for directory in ("delegation", "state", "playground"):
+            if (source / directory).exists():
+                raise ValueError(f"Source-only directory was packaged: {directory}")
         if (source / ".github").exists():
             raise ValueError("GitHub-only files were packaged")
         if (source / "README.md").read_bytes() != (ROOT / "README.md").read_bytes():

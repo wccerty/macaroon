@@ -1,0 +1,40 @@
+import { readFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import assert from "node:assert/strict";
+import { engine } from "../_build/site/engine.mjs";
+
+const moduleBytes = readFileSync(new URL("../_build/site/engine.wasm", import.meta.url));
+assert.deepEqual(WebAssembly.Module.imports(new WebAssembly.Module(moduleBytes)), []);
+const run = await engine(moduleBytes);
+const issue = () => run("issue", {seed: randomBytes(48).toString("hex")});
+assert.equal(run("verify").result, "error");
+assert.equal(run("issue", {seed: "bad"}).result, "error");
+const initial = issue();
+assert.equal(initial.status, "active");
+assert.equal(initial.requests, 3);
+assert.equal(run("verify", {verb:"POST",units:20}).units, 100);
+const narrowed = run("narrow");
+assert.equal(narrowed.delegated, true);
+assert.notEqual(narrowed.token, initial.token);
+assert.equal(run("narrow", {limit:61}).result, "invalid_limit");
+for (const changes of [{verb:"POST"}, {path:"/reports/sales-old"}, {tenant:"south"}, {units:61}]) {
+  const result = run("verify", changes);
+  assert.equal(result.result, "denied");
+  assert.equal(result.units, 100);
+  assert.equal(result.requests, 2);
+}
+assert.equal(run("verify",{units:60}).result,"allowed");
+assert.equal(run("verify",{units:41}).result,"quota");
+assert.equal(run("verify",{units:40}).status,"exhausted");
+assert.equal(run("verify").result,"exhausted");
+assert.notEqual(issue().token,initial.token);
+assert.equal(run("revoke").status,"revoked");
+assert.equal(run("verify").result,"revoked");
+issue();
+run("narrow");
+assert.equal(run("time",{now:299}).status,"active");
+assert.equal(run("verify",{now:300}).result,"expired");
+assert.equal(run("time",{now:299}).result,"error");
+assert.equal(run("verify",{path:"a".repeat(4500)}).result,"error");
+assert.equal(issue().status,"active");
+console.log("Wasm OK: issue, attenuation, scope, quota, revocation, expiry and reset");
