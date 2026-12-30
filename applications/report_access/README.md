@@ -86,7 +86,7 @@ CLI 延续 0.4.0 的精确目标策略。使用 `--stdin` 从标准输入读取�
 { "$cli" issue invoice reports GET /reports/7 300; "$cli" issue invoice reports GET /reports/8 300; } | "$cli" batch-verify invoice reports GET /reports/7 --stdin
 ```
 
-最后一条命令预期一条允许、一条拒绝，退出码 1。独立消费端不依赖源码预览包，多租户授权与跨请求状态请参阅[仓库状态包](https://github.com/wccerty/macaroon/tree/main/state)。
+最后一条命令预期一条允许、一条拒绝，退出码 1。此应用保留对 0.4.0 的兼容性验证。需要多租户授权或通用额度管理时，请参阅 [0.5.0 状态包接入示例](https://github.com/wccerty/macaroon/tree/main/state#接入示例)。
 
 ## 作为 HTTP 服务运行
 

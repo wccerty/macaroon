@@ -4,6 +4,19 @@
 
 在模块根目录运行 `moon info --target all` 可生成各包的 `pkg.generated.mbti`。用 `moon doc --serve` 浏览完整签名与可执行文档示例。业务层通常只需导入 `token`、`verifier` 和 `codec`。
 
+## 多租户委托与共享额度
+
+0.5.0 在保留原有接口的基础上新增两个包。精确的单目标链接仍可使用 `policy`。不同条件语法应使用独立密钥，已有令牌继续按原策略验证。
+
+| 场景 | 接口与约束 |
+| --- | --- |
+| 签发与收窄 | [delegation](../delegation/README.md) 的 `issue` 签发完整范围，`attenuate` 取更窄范围。时间采用左闭右开的 Unix 秒区间。 |
+| 无状态验证 | `authorize` 接收已解码对象，`authorize_wire` 接收字节。两者检查整批操作，成功只对当次请求有效。`valid()` 和 `inspect_unverified` 仅供输入检查和展示。 |
+| 跨请求额度 | [state 完整示例](../state/README.md#接入示例) 用 `Store::issue` 登记授权，再调用 `consume` 或 `consume_wire`。只有成功才扣一次请求和整批用量。原件和副本共享同一记录。 |
+| 诊断 | `StateError::Decode` 表示输入解码失败，`Rejected` 包含授权错误，`InsufficientUnits` 表示累计余额不足。`Inactive` 区分撤销、到期与耗尽。回收后返回 `UnknownGrant`。对外统一拒绝。 |
+
+`consume_wire` 的 `max_discharges`、`max_record_bytes` 和 `max_total_bytes` 均为含上限的非负数。根令牌计入总字节数。文本封装的 v2 Base64url 需先限制输入长度，再通过 `decode_v2_base64` 与 `consume` 使用。请求时间、预期 ID 和实际操作由服务端提供。已登记授权的解码失败也会推进时钟并记录拒绝。回退的时间会触发 `ClockRegression`。
+
 ## 签发和委托
 
 | 接口 | 语义 |

@@ -35,7 +35,7 @@ python demo.py
 在自己的 MoonBit 模块根目录执行以下命令。仅使用库无需构建演示应用。
 
 ```sh
-moon add wccerty/macaroon@0.4.0
+moon add wccerty/macaroon@0.5.0
 ```
 
 [完整 README](../README.md) 提供可复制的导入和测试代码。也可以在本仓库根目录直接运行以下示例。
@@ -48,9 +48,9 @@ moon add wccerty/macaroon@0.4.0
 | 第三方二次认证与凭证绑定 | `moon run cookbook/third_party_auth` |
 | 历史格式迁移 | `moon run cookbook/format_migration` |
 
-## 多租户批量授权（源码预览）
+## 多租户批量授权与额度管理
 
-仓库中的 [delegation 核心包](../delegation/README.md) 支持租户隔离、精确路径和子目录、方法集合、有效期及整批用量限制。在仓库根目录运行 `moon run delegation/example`，可看到 100 行导出获准，101 行、跨目录、跨租户和过期请求均被拒绝。这个预览包未包含在 Mooncakes 0.4.0 中。
+0.5.0 提供 [delegation](../delegation/README.md) 和 [state](../state/README.md#接入示例)。在仓库根目录运行 `moon run delegation/example`，可看到 100 行导出获准，101 行、跨目录、跨租户和过期请求均被拒绝。服务端还可以跨请求共享额度、撤销副本并回收过期记录。
 
 ## 版本与功能演进
 
@@ -61,7 +61,8 @@ moon add wccerty/macaroon@0.4.0
 | [0.2.0](https://github.com/wccerty/macaroon/compare/608375e...82653eb) | 增加验证预算、可信位置核对和 v1 兼容选项，改进外部格式解析 | [验证限制](../verifier/limits_test.mbt) · [线格式](../docs/wire-formats.md) |
 | [0.3.0](https://github.com/wccerty/macaroon/compare/82653eb...eb1c3e9) | 解码前限制根令牌及第三方凭证的总字节数和数量，定位出错记录 | [整组凭证测试](../codec/request_test.mbt) |
 | [0.4.0](https://github.com/wccerty/macaroon/compare/eb1c3e9...704c6e3) | 增加受众、方法、路径和时间策略，支持批量追加条件、v2 Base64url 和 Python 双向互验 | [策略测试](../policy/policy_test.mbt) · [性能基准](../docs/benchmarks.md) · [互操作](../README.md#双向互操作测试) |
-| [仓库应用](../applications/report_access/) | 增加原生授权 CLI、报表汇总、限次分享和撤销。应用单独构建，不随 0.4.0 库分发 | [HTTP 集成测试](../applications/report_access/integration.py) · [容量与金额边界](../applications/report_access/access/limits_test.mbt) |
+| [0.5.0](../CHANGELOG.md) | 增加多租户委托、跨请求额度、撤销与整组凭证消费 | [范围测试](../delegation/delegation_test.mbt) · [额度测试](../state/store_test.mbt) · [传输测试](../state/wire_test.mbt) |
+| [仓库应用](../applications/report_access/) | 原生授权 CLI、报表汇总、限次分享和撤销。独立构建并保留对 0.4.0 的兼容性验证 | [HTTP 集成测试](../applications/report_access/integration.py) · [容量与金额边界](../applications/report_access/access/limits_test.mbt) |
 
 ## 开发与许可
 

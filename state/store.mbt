@@ -45,6 +45,7 @@ pub suberror StateError {
   UnknownGrant
   Inactive(Status)
   InsufficientUnits
+  Decode(@codec.RequestError)
   Rejected(@delegation.GrantError)
 }
 
@@ -258,6 +259,44 @@ fn Store::evaluate(
 }
 
 ///|
+fn Store::refuse(self : Store, id : Bytes) -> Unit {
+  if self.entries.contains(id) {
+    self.record(id, Refused, 0L)
+  }
+}
+
+///|
+/// Decode a bounded group of v1, binary v2 or v2 JSON records, then
+/// verify and charge as in consume. Defaults are 16 proofs, 16 KiB per
+/// record and 64 KiB in total. A decoding failure advances the trusted
+/// clock and records one refusal for a known ID without spending quota.
+pub fn Store::consume_wire(
+  self : Store,
+  root : Bytes,
+  expected_identifier~ : Bytes,
+  request~ : @delegation.Request,
+  discharges~ : Array[Bytes] = [],
+  max_discharges~ : Int32 = 16,
+  max_record_bytes~ : Int32 = 16384,
+  max_total_bytes~ : Int32 = 65536,
+) -> Balance raise StateError {
+  self.advance(request.now)
+  let (token, proofs) = @codec.decode_request(
+    root,
+    discharges~,
+    max_discharges~,
+    max_record_bytes~,
+    max_total_bytes~,
+  ) catch {
+    e => {
+      self.refuse(expected_identifier)
+      raise Decode(e)
+    }
+  }
+  self.charge(token, expected_identifier, request, proofs)
+}
+
+///|
 /// Verify all operations and charge exactly once on success. Supply the ID
 /// and request facts from trusted server state. Call synchronously before
 /// performing work. No caller callbacks run during the check and commit.
@@ -269,9 +308,18 @@ pub fn Store::consume(
   discharges~ : Array[@token.Macaroon] = [],
 ) -> Balance raise StateError {
   self.advance(request.now)
-  errdefer (if self.entries.contains(expected_identifier) {
-    self.record(expected_identifier, Refused, 0L)
-  })
+  self.charge(token, expected_identifier, request, discharges)
+}
+
+///|
+fn Store::charge(
+  self : Store,
+  token : @token.Macaroon,
+  expected_identifier : Bytes,
+  request : @delegation.Request,
+  discharges : Array[@token.Macaroon],
+) -> Balance raise StateError {
+  errdefer self.refuse(expected_identifier)
   let next = self.evaluate(token, expected_identifier, request, discharges)
   let charged = self.balance(expected_identifier).remaining_units -
     next.remaining_units

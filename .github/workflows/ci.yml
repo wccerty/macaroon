@@ -49,6 +49,9 @@ jobs:
         run: python .github/scripts/check_examples.py recipes
       - name: Test packaged sources without publishing
         run: python .github/scripts/check_examples.py package
+      - name: Install the tagged library from Mooncakes and test all three examples
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: python .github/scripts/check_examples.py registry
       - name: Resolve published dependency in independent consumer
         working-directory: applications/report_access
         run: moon update

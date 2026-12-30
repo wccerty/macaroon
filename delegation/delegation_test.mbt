@@ -25,6 +25,17 @@ let trusted : @delegation.Request = {
 }
 
 ///|
+test "field validation is independent of the signed decision" {
+  assert_true(base.valid())
+  assert_false({ ..base, methods: ["POST", "GET"], }.valid())
+  assert_false({ ..base, expires_at: base.not_before, }.valid())
+  assert_false({ ..trusted, operations: [], }.valid())
+  let outside = { ..trusted, tenant: "south", }
+  assert_true(outside.valid())
+  assert_true(decision(issue(base), outside) is Some(Denied(_)))
+}
+
+///|
 fn issue(
   scope : @delegation.Scope,
 ) -> @token.Macaroon raise @delegation.GrantError {

@@ -1,6 +1,6 @@
 # delegation · 多租户批量授权
 
-这是仓库中的 MoonBit 核心包预览，复用 `token`、`codec`、`verifier`。它由仓库根模块构建，暂不随 Mooncakes 0.4.0 分发。现有 [policy](../policy/policy.mbt) 继续用于单个精确目标。两个包使用不同的条件语法，不能直接混用。
+运行 `moon add wccerty/macaroon@0.5.0` 安装。此包复用 `token`、`codec`、`verifier`。单个精确目标仍可使用 [policy](../policy/policy.mbt)。两个包使用不同的条件语法，不能直接混用。跨请求限额与撤销见 [state](../state/README.md)。
 
 ## 运行示例
 
@@ -24,7 +24,7 @@ moon test delegation --target all --release
 
 ## 接入
 
-在当前源码模块的调用包中添加以下导入，详见 [moon.pkg](example/moon.pkg)。
+在调用包的 `moon.pkg` 中添加以下导入，详见 [示例](example/moon.pkg)。
 
 ```moonbit
 import {
@@ -35,6 +35,7 @@ import {
 
 | 接口 | 用法 |
 | --- | --- |
+| `Scope::valid` / `Request::valid` | 检查范围或请求的字段是否合法。不会验签、判断当前授权或扣减额度。 |
 | `issue` | 用签发密钥、非空 ID 和完整 Scope 签发，调用者只得到带限制的令牌。 |
 | `Scope::intersect` | 计算两个范围的交集。租户、受众必须相同，方法取交集，资源取更具体的范围，时间取重叠区间，用量取较小值。 |
 | `inspect_unverified` | 汇总根令牌的一方条件，供展示或规划委托。没有验证签名，也不包括第三方凭证。 |

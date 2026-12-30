@@ -142,7 +142,9 @@ fn Resource::intersection(self : Resource, other : Resource) -> Resource? {
 }
 
 ///|
-fn Scope::valid(self : Scope) -> Bool {
+/// Check the scope fields before signing or intersecting. This checks
+/// syntax and window ordering only, without checking the current time.
+pub fn Scope::valid(self : Scope) -> Bool {
   guard valid_name(self.audience) &&
     valid_name(self.tenant) &&
     self.methods.length() > 0 &&
@@ -205,7 +207,9 @@ pub fn Scope::intersect(self : Scope, other : Scope) -> Scope raise GrantError {
 }
 
 ///|
-fn Request::valid(self : Request) -> Bool {
+/// Check the shape and individual costs of a batch. A well-formed request
+/// still requires authorization against the signed scopes and any quota.
+pub fn Request::valid(self : Request) -> Bool {
   guard valid_name(self.tenant) &&
     valid_name(self.audience) &&
     self.now >= 0 &&

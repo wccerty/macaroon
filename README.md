@@ -6,7 +6,16 @@
 
 [API 与错误处理](docs/api.md) · [线格式对照](docs/wire-formats.md) · [性能基准](docs/benchmarks.md) · [依赖与参考来源](THIRD_PARTY.md) · [Mooncakes](https://mooncakes.io/docs/wccerty/macaroon)
 
-## 0.4.0 新功能
+## 0.5.0 多租户委托与共享额度
+
+在[在线授权实验室](https://wccerty.github.io/macaroon/)试用授权收窄、额度耗尽和撤销，或在本地运行 `moon run delegation/example`。
+
+- [delegation](delegation/README.md) 将租户、受众、方法、路径、时间和每批用量一起签入令牌。例如允许销售目录批量导出 100 行，整批只要有一项越界就拒绝。
+- [state 接入示例](state/README.md#接入示例) 让原件和所有副本共享剩余次数与累计用量。服务端可直接用 `consume_wire` 验证整组凭证并扣减。状态限单进程串行使用，重启后丢失。
+
+[版本记录与升级说明](CHANGELOG.md) · [选择授权接口](docs/api.md#多租户委托与共享额度)
+
+## 0.4.0 限时分享
 
 管理员把第 7 号报表分享给同事，链接从指定时间开始生效，五分钟后过期。服务端只允许报表服务上的 `GET /reports/7`。运行 [限时分享示例](cookbook/timed_share/main.mbt) 可看到生效前、开始时刻、服务不符和过期时刻的判定。
 
@@ -21,7 +30,7 @@ moon run cookbook/timed_share
 安装 [MoonBit 工具链](https://www.moonbitlang.com/download/)，在自己的模块根目录添加依赖。下方接入示例也兼容 `0.1.0`。从 `0.2.0` 起，`encode_v1` 支持可选参数 `libmacaroons=true`。
 
 ```sh
-moon add wccerty/macaroon@0.4.0
+moon add wccerty/macaroon@0.5.0
 ```
 
 从 `0.3.0` 起，可使用 [`decode_request`](docs/api.md#整组凭证解码) 在解析前限制整组凭证的数量和字节数。在源码仓库运行 `moon run cookbook/third_party_auth` 可查看完整示例。
@@ -73,6 +82,7 @@ other report denied
 | [保险库要求二次认证](cookbook/third_party_auth/main.mbt) · 会话凭证与根签名绑定 | `moon run cookbook/third_party_auth` | `unbound denied`<br>`wrong root denied`<br>`other session denied`<br>`bound allowed` |
 | [迁移历史凭证](cookbook/format_migration/main.mbt) · 保留非 UTF-8 标识符 | `moon run cookbook/format_migration` | `v1 -> v2 -> JSON verified`<br>`tampered record denied` |
 | [限时分享报表](cookbook/timed_share/main.mbt) · 核对服务与时间边界 | `moon run cookbook/timed_share` | `before start denied`<br>`at start allowed`<br>`other service denied`<br>`at expiry denied` |
+| [多租户批量导出](delegation/example/main.mbt) · 整批授权 | `moon run delegation/example` | `100 rows allowed`<br>`101 rows denied`<br>`mixed folders denied`<br>`other tenant denied`<br>`expired grant denied` |
 
 第二个配方里，签发方与认证方约定一次性挑战标识和独立密钥。认证方完成检查后使用 `issue` 签发 discharge。客户端用最终根令牌调用 `prepare_for_request`，将结果放到 `verify` 的 `discharges` 数组。嵌套凭证也分别绑定到同一个最终根签名。
 

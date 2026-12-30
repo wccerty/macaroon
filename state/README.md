@@ -1,10 +1,10 @@
 # state · 跨请求授权状态
 
-本包是仓库源码预览，使用 [delegation](../delegation/README.md) 的已签名范围与批量请求，增加跨请求共享的访问次数、累计用量、撤销、到期回收和有界事件历史。当前 [Mooncakes 0.4.0](https://mooncakes.io/docs/wccerty/macaroon) 不包含此包。可以先[在线操作](https://wccerty.github.io/macaroon/)或查阅[调用代码](../playground/bridge.mbt)。
+运行 `moon add wccerty/macaroon@0.5.0` 安装。本包使用 [delegation](../delegation/README.md) 的已签名范围与批量请求，增加跨请求共享的访问次数、累计用量、撤销、到期回收和有界事件历史。可以先[在线操作](https://wccerty.github.io/macaroon/)或查阅[调用代码](https://github.com/wccerty/macaroon/blob/main/playground/bridge.mbt)。
 
 ## 原生命令行
 
-在仓库根目录运行 `python state/check_cli.py` 构建并自测，生成 `_build/bin/macaroon-grant`（Windows 为 `macaroon-grant.exe`）。这个配套工具使用源码中的多租户条件，与[独立 CLI](../applications/report_access/README.md)的 0.4.0 精确目标策略分别验证。两者都能传递 v2 Base64url 文本。请为不同策略使用不同的签发密钥。
+在 [GitHub 仓库](https://github.com/wccerty/macaroon)根目录运行 `python state/check_cli.py` 构建并自测，生成 `_build/bin/macaroon-grant`（Windows 为 `macaroon-grant.exe`）。这个配套工具使用多租户条件，与[独立 CLI](https://github.com/wccerty/macaroon/tree/main/applications/report_access)的精确目标策略分别验证。两者都能传递 v2 Base64url 文本。请为不同策略使用不同的签发密钥。命令行工具只在仓库中提供。
 
 ```bash
 cli=./_build/bin/macaroon-grant
@@ -19,19 +19,23 @@ delegate 签发目录权限，方法按 ASCII 升序排列，以逗号分隔。a
 
 ## 接入示例
 
-在当前仓库的 MoonBit 模块内导入以下包。
+添加依赖后，在自己项目的 `moon.pkg` 中添加以下测试导入。用于业务代码时去掉 `for "test"`。
 
 ```moonbit
 import {
   "wccerty/macaroon/state",
   "wccerty/macaroon/delegation",
-}
+  "wccerty/macaroon/codec",
+} for "test"
 ```
 
-下例由调用方传入专用的 32 字节随机密钥和每次启动独立生成的 16 字节随机前缀。示例时钟固定，用于展示原件和副本的共同预算。
+将下例保存到同包的 `quota_test.mbt` 并运行 `moon test`。固定密钥、前缀和时间只用于测试。部署时使用专用的 32 字节随机密钥和每次启动独立生成的 16 字节随机前缀。
 
 ```moonbit
-fn example(key : Bytes, prefix : Bytes) -> Unit raise {
+///|
+test "shared export quota" {
+  let key = Bytes::make(32, 1)
+  let prefix = Bytes::make(16, 2)
   let store = @state.Store::new(key~, prefix~)
   let scope : @delegation.Scope = {
     audience: "reports", tenant: "north", methods: ["GET", "POST"],
@@ -43,14 +47,17 @@ fn example(key : Bytes, prefix : Bytes) -> Unit raise {
     ..scope, methods: ["GET"], resource: Subtree("/reports/sales"),
     expires_at: 400L, max_units: 60L,
   })
-  let receipt = store.consume(copy, expected_identifier=root.identifier,
+  assert_true(scope.valid())
+  let wire = @codec.encode(copy, V2)
+  let receipt = store.consume_wire(wire, expected_identifier=root.identifier,
     request={
       audience: "reports", tenant: "north", now: 101L,
       operations: [{verb: "GET", path: "/reports/sales/day", units: 40L}],
     })
   assert_eq(receipt.remaining_requests, 2)
   assert_eq(receipt.remaining_units, 80L)
-  ignore(store.revoke(root.identifier, now=102L))
+  assert_true(store.revoke(root.identifier, now=102L))
+  assert_true(store.balance(root.identifier).status(now=102L) is Revoked)
 }
 ```
 
@@ -61,6 +68,7 @@ fn example(key : Bytes, prefix : Bytes) -> Unit raise {
 | `Store::new` | 每个实例使用自己的前缀与顺序号生成公开 ID。capacity 默认 1,024，范围 1–100,000。history_limit 默认 128，范围 0–10,000。 |
 | `issue` | 签发前校验预算、时间与范围。容量满时先清理过期记录，仍满则返回 Capacity。 |
 | `consume` | 验证预期 ID、整批操作和可选绑定凭证。核准后扣一次访问和整批用量，返回新余额。拒绝不扣减。 |
+| `consume_wire` | 接受 v1、原始二进制 v2 或 v2 JSON 字节串。整组限额检查及解码通过后执行与 consume 相同的验证和扣减。默认最多 16 份凭证、每条 16 KiB、合计 64 KiB，解码失败返回 Decode。 |
 | `balance` / `Balance::status` | 返回不可变快照及根授权状态。副本可以更早到期，必须用 consume 逐次授权。 |
 | `revoke` | 由可信管理端调用，撤销同一根下的所有副本。首次返回 true，重复撤销返回 false。 |
 | `collect` / `size` | 到期点即回收，返回删除数量。到期前已撤销或已用尽的记录仍占用容量。 |

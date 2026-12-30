@@ -37,13 +37,13 @@ def examples(path):
     return re.findall(r"^```moonbit\n(.*?)^```$", text, re.MULTILINE | re.DOTALL)
 
 
-def create_consumer(workspace):
-    source = workspace / "src"
+def create_consumer(workspace, source, *, registry=False):
     module = (source / "moon.mod").read_text(encoding="utf-8")
     version = re.search(r'^version\s*=\s*"([^"]+)"', module, re.MULTILINE)[1]
     consumer = workspace / "consumer"
     consumer.mkdir()
-    (workspace / "moon.work").write_text('members = ["./src", "./consumer"]\n', encoding="utf-8")
+    if not registry:
+        (workspace / "moon.work").write_text('members = ["./src", "./consumer"]\n', encoding="utf-8")
     (consumer / "moon.mod").write_text(
         'name = "example/consumer"\n\n'
         f'import {{ "wccerty/macaroon@{version}", }}\n',
@@ -58,12 +58,31 @@ def create_consumer(workspace):
         encoding="utf-8",
     )
     (consumer / "report_test.mbt").write_text(read_report + "\n" + timed_report, encoding="utf-8")
+    quota = consumer / "quota"
+    quota.mkdir()
+    quota_imports, shared = examples(source / "state/README.md")
+    if 'test "shared export quota"' not in shared:
+        raise ValueError("Expected a runnable state and delegation example")
+    (quota / "moon.pkg").write_text(quota_imports, encoding="utf-8")
+    (quota / "quota_test.mbt").write_text(shared, encoding="utf-8")
+    if registry:
+        subprocess.run(["moon", "update"], cwd=consumer, check=True)
+        tree = subprocess.check_output(["moon", "tree"], cwd=consumer)
+        print(tree.decode("utf-8", errors="replace"))
+        expected = f"wccerty/macaroon@{version}".encode()
+        if not any(line.split()[-1:] == [expected] for line in tree.splitlines()):
+            raise ValueError(f"Expected published {expected!r}")
+    subprocess.run(["moon", "check", "--target", "all", "--deny-warn"], cwd=consumer, check=True)
+    subprocess.run(["moon", "test", "--target", "all"], cwd=consumer, check=True)
 
 
 def check_package():
     required = (
         "moon.mod", "LICENSE", "README.md", "THIRD_PARTY.md", "docs/api.md",
         "docs/wire-formats.md", "docs/benchmarks.md", "policy/moon.pkg",
+        "CHANGELOG.md", "delegation/moon.pkg", "delegation/README.md",
+        "delegation/example/main.mbt", "state/moon.pkg", "state/README.md",
+        "state/wire_test.mbt", "state/store.mbt",
     )
     with TemporaryDirectory(prefix="macaroon-") as temp:
         workspace = Path(temp)
@@ -79,7 +98,7 @@ def check_package():
             raise ValueError("The test-only interop directory was packaged")
         if (source / "applications").exists():
             raise ValueError("The independent applications directory was packaged")
-        for directory in ("delegation", "state", "playground"):
+        for directory in ("state/cli", "state/check_cli.py", "playground"):
             if (source / directory).exists():
                 raise ValueError(f"Source-only directory was packaged: {directory}")
         if (source / ".github").exists():
@@ -93,15 +112,17 @@ def check_package():
         # Exercise the module alone before adding the external consumer.
         subprocess.run(["moon", "check", "--deny-warn"], cwd=source, check=True)
         subprocess.run(["moon", "test"], cwd=source, check=True)
-        create_consumer(workspace)
-        subprocess.run(["moon", "check", "--deny-warn"], cwd=workspace, check=True)
-        subprocess.run(["moon", "test", "consumer"], cwd=workspace, check=True)
+        create_consumer(workspace, source)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("check", choices=["recipes", "package"])
-    if parser.parse_args().check == "recipes":
+    parser.add_argument("check", choices=["recipes", "package", "registry"])
+    mode = parser.parse_args().check
+    if mode == "recipes":
         check_recipes()
+    elif mode == "registry":
+        with TemporaryDirectory(prefix="macaroon-registry-") as temp:
+            create_consumer(Path(temp), ROOT, registry=True)
     else:
         check_package()
