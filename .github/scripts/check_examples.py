@@ -3,6 +3,7 @@
 import argparse
 import re
 import subprocess
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
@@ -68,7 +69,9 @@ def create_consumer(workspace, source, *, registry=False):
     if registry:
         subprocess.run(["moon", "update"], cwd=consumer, check=True)
         tree = subprocess.check_output(["moon", "tree"], cwd=consumer)
-        print(tree.decode("utf-8", errors="replace"))
+        # Moon emits UTF-8 tree glyphs even when the runner uses cp1252.
+        sys.stdout.buffer.write(tree)
+        sys.stdout.buffer.flush()
         expected = f"wccerty/macaroon@{version}".encode()
         if not any(line.split()[-1:] == [expected] for line in tree.splitlines()):
             raise ValueError(f"Expected published {expected!r}")
